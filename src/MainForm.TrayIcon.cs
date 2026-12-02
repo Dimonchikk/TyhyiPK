@@ -69,7 +69,7 @@ namespace TyhyiPK
             segTrayShow.ItemClicked += i => { segTrayShow.Selected = i; Settings.Set("TrayShow", TrayShowKeys[i]); ApplyTraySettings(); };
             p.Controls.Add(segTrayShow);
             y += 56;
-            p.Lines.Add(Ui.R(40, y, 536, 0));
+            p.Lines.Add(Ui.R(40, y, 520, 0));
             IconRow("Обертання", y);
             segTrayAnim = new Segmented();
             segTrayAnim.Items = new[] { "Ні", "Завжди", "Від навантаження" };
@@ -79,7 +79,7 @@ namespace TyhyiPK
             segTrayAnim.ItemClicked += i => { segTrayAnim.Selected = i; Settings.Set("TrayAnim", TrayAnimKeys[i]); ApplyTraySettings(); };
             p.Controls.Add(segTrayAnim);
             y += 56;
-            p.Lines.Add(Ui.R(40, y, 536, 0));
+            p.Lines.Add(Ui.R(40, y, 520, 0));
             IconRow("Колір", y);
             swTray = new Swatches();
             swTray.Bounds = Ui.R(250, y + 8, 310, 40);
@@ -87,7 +87,7 @@ namespace TyhyiPK
             swTray.Changed += i => { Settings.Set("TrayColor", FanArt.ColorKeys[i]); ApplyTraySettings(); };
             p.Controls.Add(swTray);
             y += 56;
-            p.Lines.Add(Ui.R(40, y, 536, 0));
+            p.Lines.Add(Ui.R(40, y, 520, 0));
             IconRow("Блимати червоним при перегріві", y);
             tgTrayBlink = new Toggle();
             tgTrayBlink.Bounds = Ui.R(514, y + 14, 46, 28);
@@ -106,7 +106,7 @@ namespace TyhyiPK
             int cardTop = y;
             tgTaskSpin = TaskRow(p, ref y, "Вентилятор у кутку кнопки",
                 "Крутиться тим швидше, чим більше навантаження; колір — від температури.", "TaskSpin");
-            p.Lines.Add(Ui.R(40, y, 536, 0));
+            p.Lines.Add(Ui.R(40, y, 520, 0));
             tgTaskBar = TaskRow(p, ref y, "Смужка навантаження",
                 "Зелена — спокійно, жовта — помітне навантаження, червона — на межі.", "TaskBar");
             p.Cards.Add(Ui.R(24, cardTop, 552, y - cardTop));

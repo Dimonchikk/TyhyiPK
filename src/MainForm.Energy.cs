@@ -46,7 +46,7 @@ namespace TyhyiPK
             nbTariff.Bounds = Ui.R(466, 409, 94, 30);
             nbTariff.Value = Energy.Tariff;
             p.Controls.Add(nbTariff);
-            p.Lines.Add(Ui.R(40, 446, 536, 0));
+            p.Lines.Add(Ui.R(40, 446, 520, 0));
             EnergyLabel("Решта ПК, Вт", 446);
             segRest = new Segmented();
             segRest.Items = new[] { "Авто", "Вручну" };
@@ -57,7 +57,7 @@ namespace TyhyiPK
             nbRest.Bounds = Ui.R(466, 453, 94, 30);
             nbRest.Value = Energy.RestAuto && !double.IsNaN(Energy.AutoRest) ? Math.Round(Energy.AutoRest) : Energy.RestW;
             p.Controls.Add(nbRest);
-            p.Lines.Add(Ui.R(40, 490, 536, 0));
+            p.Lines.Add(Ui.R(40, 490, 520, 0));
             EnergyLabel(hasBattery ? "ККД зарядного пристрою" : "ККД блока живлення", 490);
             segEff = new Segmented();
             segEff.Items = new[] { "Авто", "80%", "85%", "90%" };
