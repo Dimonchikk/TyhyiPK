@@ -20,7 +20,10 @@ namespace TyhyiPK
         HeroCard heroCrash;
 
         // Очищення
-        InfoList lstClean;
+        InfoList lstClean, lstCleanBig, lstOllama;
+        DiskBar diskBar;
+        bool storageBusy;
+        DateTime storageAt = DateTime.MinValue;
         Label lblCleanTotal, lblCleanResult;
         PillBtn btnClean;
         List<CleanTarget> cleanTargets = new List<CleanTarget>();
@@ -90,15 +93,28 @@ namespace TyhyiPK
 
             // ── Очищення ──
             var p = svcPages[3];
+            // Диск C: — скільки зайнято й чим (Windows, програми, ігри, фото…).
+            p.Cards.Add(Ui.R(24, 4, 552, 140));
+            diskBar = new DiskBar();
+            diskBar.Bounds = Ui.R(25, 5, 550, 138);
+            p.Controls.Add(diskBar);
             Note(p, "Прибирає лише те, що безпечно видаляти: тимчасові файли, кеш і непотрібні звіти. Особисті файли, паролі, історія й вкладки браузера не зачіпаються.",
-                Ui.R(28, 4, 544, 40));
-            lstClean = SecList(p, Ui.R(24, 50, 552, 246), "Рахую, скільки можна звільнити…");
+                Ui.R(28, 152, 544, 40));
+            p.SetCaption("csafe", Ui.R(40, 198, 520, 18), "Безпечно|можна чистити хоч щодня");
+            lstClean = SecList(p, Ui.R(24, 218, 552, 514), "Рахую, скільки можна звільнити…");
             lstClean.CheckChanged += (s, e) => UpdateCleanTotal();
-            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 306, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
-            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 336, 190, 36), (s, e) => CleanNow(), true);
-            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 336, 180, 36), (s, e) => MeasureClean(), false);
-            pgClean = AddStrip(p, Ui.R(24, 334, 552, 40));
-            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 382, 544, 48));
+            p.SetCaption("cbig", Ui.R(40, 744, 520, 18), "Велике|з попередженням — перед очищенням спитаю");
+            lstCleanBig = SecList(p, Ui.R(24, 764, 552, 146), "Рахую…");
+            lstCleanBig.CheckChanged += (s, e) => UpdateCleanTotal();
+            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 920, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
+            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 950, 190, 36), (s, e) => CleanNow(), true);
+            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 950, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); }, false);
+            pgClean = AddStrip(p, Ui.R(24, 948, 552, 40));
+            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 996, 544, 40));
+            p.SetCaption("collama", Ui.R(40, 1048, 520, 18), "Моделі Ollama|натисни модель, щоб видалити");
+            lstOllama = SecList(p, Ui.R(24, 1068, 552, 146), "Моделей Ollama не знайдено.");
+            lstOllama.EmptyGood = false;
+            lstOllama.SelectionChanged += (s, e) => AskRemoveModel();
 
             // ── Інтернет ──
             p = svcPages[4];
@@ -236,6 +252,7 @@ namespace TyhyiPK
             svcTabs.Selected = i;
             if (i == 0 || i == 2) OnProtectShown();
             if (i == 3 && !cleanBusy && (DateTime.UtcNow - cleanMeasured).TotalMinutes > 2) MeasureClean();
+            if (i == 3) MeasureStorage(false);
             if (i == 6 && (DateTime.UtcNow - crashLoaded).TotalMinutes > 2) LoadCrashes(false);
         }
 
@@ -265,35 +282,99 @@ namespace TyhyiPK
         void ShowClean(List<CleanTarget> list)
         {
             cleanTargets = list;
-            lstClean.SetItems(list.Select(t => new InfoItem
+            Func<CleanTarget, InfoItem> item = t => new InfoItem
             {
                 Title = t.Title,
                 Sub = t.Sub,
-                Right = t.Bytes > 0 ? Cleaner.Size(t.Bytes) : "порожньо",
-                RightColor = t.Bytes >= (1L << 30) ? Ui.Orange : t.Bytes > 0 ? (Color?)null : Ui.Ink3,
+                Right = t.UnknownSize ? "до кількох ГБ" : t.Bytes > 0 ? Cleaner.Size(t.Bytes) : t.Big ? "немає" : "порожньо",
+                RightColor = t.UnknownSize ? Ui.Ink2 : t.Bytes >= (1L << 30) ? Ui.Orange : t.Bytes > 0 ? (Color?)null : Ui.Ink3,
                 Check = t.Checked,
                 Tag = t.Key,
-            }).ToList());
+            };
+            lstClean.SetItems(list.Where(t => !t.Big).Select(item).ToList());
+            lstCleanBig.SetItems(list.Where(t => t.Big).Select(item).ToList());
             UpdateCleanTotal();
+            ShowOllama();
+        }
+
+        // ── Диск C: що займає місце (рахується у фоні, раз на 10 хвилин) ──
+        void MeasureStorage(bool force)
+        {
+            diskBar.Refresh2();
+            if (storageBusy || (!force && (DateTime.UtcNow - storageAt).TotalMinutes < 10)) return;
+            storageBusy = true;
+            diskBar.Scanning = true;
+            if (force) diskBar.Parts = null;
+            diskBar.Invalidate();
+            RunBg(() =>
+            {
+                List<StoragePart> parts = null;
+                try { parts = Storage.Scan(); } catch { }
+                Ui_(() => { storageBusy = false; storageAt = DateTime.UtcNow; diskBar.Scanning = false; diskBar.Parts = parts; diskBar.Refresh2(); });
+            });
+        }
+
+        void ShowOllama()
+        {
+            RunBg(() =>
+            {
+                var models = Cleaner.OllamaModels();
+                Ui_(() => lstOllama.SetItems(models.Select(m => new InfoItem
+                {
+                    Title = m.Name,
+                    Sub = "локальна ШІ-модель",
+                    Right = Cleaner.Size(m.Bytes),
+                    RightColor = m.Bytes >= (5L << 30) ? Ui.Orange : (Color?)null,
+                    IconKey = "ai",
+                    Dot = Modes.Get("ai").Color,
+                    Tag = m.Name,
+                }).ToList()));
+            });
+        }
+
+        void AskRemoveModel()
+        {
+            var it = lstOllama.SelectedItem;
+            if (it == null) return;
+            string name = (string)it.Tag;
+            lstOllama.Selected = -1;
+            if (MessageBox.Show("Видалити модель «" + name + "» (" + it.Right + ")?\nЯкщо знадобиться — Ollama завантажить її знову.", "Тихий ПК",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            RunBg(() =>
+            {
+                bool ok = Cleaner.RemoveOllama(name);
+                Ui_(() =>
+                {
+                    if (!ok) MessageBox.Show("Не вдалося видалити. Переконайся, що Ollama встановлена, і спробуй ще раз.", "Тихий ПК");
+                    ShowOllama();
+                    MeasureStorage(true);
+                });
+            });
         }
 
         void UpdateCleanTotal()
         {
             long sum = 0;
-            foreach (var it in lstClean.Items)
+            foreach (var it in lstClean.Items.Concat(lstCleanBig.Items))
             {
                 var t = cleanTargets.FirstOrDefault(x => x.Key == (string)it.Tag);
                 if (t == null) continue;
                 t.Checked = it.Check == true;
                 if (t.Checked) sum += t.Bytes;
             }
-            lblCleanTotal.Text = sum > 0 ? "Можна звільнити: " + Cleaner.Size(sum) : "Нічого чистити — вибери пункти зі списку.";
+            bool anyChecked = cleanTargets.Any(t => t.Checked);
+            bool unknown = cleanTargets.Any(t => t.Checked && t.UnknownSize);
+            lblCleanTotal.Text = sum > 0 ? "Можна звільнити: " + Cleaner.Size(sum) + (unknown ? " + сховище компонентів" : "")
+                : unknown ? "Можна звільнити: сховище компонентів Windows"
+                : !anyChecked ? "Нічого не вибрано — постав галочки біля пунктів."
+                : "Усе вже чисто 👍";
             if (heroClean != null && cleanTargets.Count > 0)
             {
-                var big = cleanTargets.OrderByDescending(t => t.Bytes).First();
-                long all = cleanTargets.Sum(t => t.Bytes);
+                var safe = cleanTargets.Where(t => !t.Big).ToList();
+                var big = safe.OrderByDescending(t => t.Bytes).First();
+                long all = safe.Sum(t => t.Bytes);
                 if (all < (50L << 20)) heroClean.Set("Тут чисто.", "Сміття майже немає — менше 50 МБ.", "check", Ui.Green);
-                else heroClean.Set("Можна звільнити " + Cleaner.Size(sum > 0 ? sum : all) + ".", "Найбільше займає: " + big.Title.ToLowerInvariant() + " (" + Cleaner.Size(big.Bytes) + ").",
+                else heroClean.Set("Можна звільнити " + Cleaner.Size(sum > 0 ? sum : all) + ".", "Найбільше займає: " + char.ToLowerInvariant(big.Title[0]) + big.Title.Substring(1) + " (" + Cleaner.Size(big.Bytes) + ").",
                     "trash", all >= (5L << 30) ? Ui.Orange : Ui.Blue);
             }
         }
@@ -301,14 +382,15 @@ namespace TyhyiPK
         void CleanNow()
         {
             if (cleanBusy) return;
-            var sel = cleanTargets.Where(t => t.Checked && t.Bytes > 0).ToList();
+            var sel = cleanTargets.Where(t => t.Checked && (t.Bytes > 0 || t.UnknownSize)).ToList();
             if (sel.Count == 0) { MessageBox.Show("Нічого вибраного для очищення.", "Тихий ПК"); return; }
-            if (sel.Any(t => t.Recycle) && MessageBox.Show("Кошик буде очищено назавжди. Продовжити?", "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            var warns = sel.Where(t => t.Recycle).Select(t => "• Кошик буде очищено назавжди.").Concat(sel.Where(t => t.Warn != null).Select(t => "• " + t.Title + ": " + t.Warn)).ToList();
+            if (warns.Count > 0 && MessageBox.Show(string.Join("\n\n", warns) + "\n\nПродовжити?", "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             cleanBusy = true;
             btnClean.Enabled = false;
             btnClean.Text = "Очищую…";
-            pgClean.Start("Очищення", 4 + sel.Count * 3, btnClean, btnCleanRecount);
+            pgClean.Start("Очищення", 4 + sel.Sum(t => t.Custom != null ? 60 : 3), btnClean, btnCleanRecount);
             RunBg(() =>
             {
                 long freed = 0;
@@ -316,7 +398,7 @@ namespace TyhyiPK
                 {
                     var t = sel[i];
                     double a = 0.9 * i / sel.Count, b = 0.9 * (i + 1) / sel.Count;
-                    Ui_(() => pgClean.Phase(t.Title.ToLowerInvariant(), a, b, 4));
+                    Ui_(() => pgClean.Phase(t.Title.ToLowerInvariant(), a, b, t.Custom != null ? 60 : 4));
                     freed += Cleaner.Clean(t);
                 }
                 Ui_(() => pgClean.Phase("рахую, що лишилось", 0.9, 1, 4));
@@ -332,10 +414,10 @@ namespace TyhyiPK
                     cleanMeasured = DateTime.UtcNow;
                     ShowClean(list);
                     if (heroClean != null) heroClean.Set("Готово! Звільнено " + (freed > 0 ? Cleaner.Size(freed) : "трохи місця") + ".", "Диск став трохи вільнішим.", "check", Ui.Green);
-                    lblCleanResult.Text = "Готово! Звільнено " + (freed > 0 ? Cleaner.Size(freed) : "трохи місця") + ". " +
-                        (list.Where(t => keep.ContainsKey(t.Key) && keep[t.Key]).Sum(t => t.Bytes) > 0
-                            ? "Частина файлів зараз зайнята програмами — їх можна прибрати пізніше або після перезавантаження."
-                            : "");
+                    lblCleanResult.Text = list.Where(t => !t.Big && keep.ContainsKey(t.Key) && keep[t.Key]).Sum(t => t.Bytes) > (20L << 20)
+                        ? "Частина файлів зараз зайнята програмами — їх можна прибрати пізніше або після перезавантаження."
+                        : "Порада: закрий браузери перед очищенням — тоді звільниться більше.";
+                    MeasureStorage(true);
                 });
             });
         }

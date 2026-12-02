@@ -1,4 +1,4 @@
-// Тихий ПК — логіка вкладки «Сервіс»: очищення, інтернет і VPN, збої програм, сині екрани, перевірка Windows.
+﻿// Тихий ПК — логіка вкладки «Сервіс»: очищення, інтернет і VPN, збої програм, сині екрани, перевірка Windows.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,9 +23,15 @@ namespace TyhyiPK
         public long Bytes;
         public int Files;
         public bool Checked = true;
+        public bool Big;              // «велике, з попередженням» — окремий список, за замовчуванням не вибране
+        public string Pattern;        // лише файли з такою маскою (наприклад thumbcache_*.db)
+        public string Warn;           // що попередити перед очищенням
+        public Func<long> Custom;     // своє очищення (команда Windows); повертає звільнені байти
+        public bool UnknownSize;      // розмір наперед невідомий (WinSxS)
+        public Func<long> SizeOf;     // свій спосіб порахувати розмір
     }
 
-    static class Cleaner
+    static partial class Cleaner
     {
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
         struct RbInfo64 { public int cbSize; public long Size; public long Items; }
@@ -56,6 +62,7 @@ namespace TyhyiPK
             list.Add(new CleanTarget { Key = "crash", Title = "Звіти про збої програм", Sub = "дампи пам'яті й звіти, які Windows вже не надсилає",
                 Dirs = { Path.Combine(Local, "CrashDumps"), Path.Combine(pd, "Microsoft\\Windows\\WER\\ReportArchive"), Path.Combine(pd, "Microsoft\\Windows\\WER\\ReportQueue") } });
             list.Add(new CleanTarget { Key = "recycle", Title = "Кошик", Sub = "файли, які ти вже видалив", Recycle = true });
+            AddMore(list);
             return list;
         }
 
@@ -121,6 +128,7 @@ namespace TyhyiPK
         public static void Measure(CleanTarget t)
         {
             t.Bytes = 0; t.Files = 0;
+            if (t.SizeOf != null) { try { t.Bytes = t.SizeOf(); } catch { } return; }
             if (t.Recycle)
             {
                 long size, items;
@@ -130,7 +138,7 @@ namespace TyhyiPK
             foreach (string d in t.Dirs)
                 foreach (var f in Files(d))
                 {
-                    if (!OldEnough(f, t.MinAgeHours)) continue;
+                    if (!OldEnough(f, t.MinAgeHours) || !Matches(f, t.Pattern)) continue;
                     try { t.Bytes += f.Length; t.Files++; } catch { }
                 }
         }
@@ -147,12 +155,13 @@ namespace TyhyiPK
                 QueryRecycle(out after, out items);
                 return Math.Max(0, before - after);
             }
+            if (t.Custom != null) return t.Custom();
             long freed = 0;
             foreach (string d in t.Dirs)
             {
                 foreach (var f in Files(d).ToList())
                 {
-                    if (!OldEnough(f, t.MinAgeHours)) continue;
+                    if (!OldEnough(f, t.MinAgeHours) || !Matches(f, t.Pattern)) continue;
                     try
                     {
                         long len = f.Length;
