@@ -155,6 +155,7 @@ namespace TyhyiPK
             int svc = svcPages == null ? -1 : Array.IndexOf(svcPages, show);
             if (svc >= 0) OnSvcShown(svc);
             if (show == pageHome) UpdateHome();
+            if (show == pageAgent) OnAgentShown();
             if (fanTimer != null) ApplyTraySettings();
             if (layoutReady) PlaceHeader();
         }
@@ -920,6 +921,7 @@ namespace TyhyiPK
             }
             prevCpu = cpuNow;
             var allRows = byName.Values.Where(a => a.Name != "Idle").ToList();
+            lastProcs = allRows; lastProcsAt = DateTime.UtcNow;
             procList.SetRows(allRows.OrderByDescending(a => a.Cpu).ThenByDescending(a => a.Mem).Take(8).ToList());
             if (heroProcs != null && allRows.Count > 0)
             {

@@ -171,6 +171,7 @@ namespace TyhyiPK
             nav.Subs = new[]
             {
                 new[] { "Зведення", "Тест режимів", "Звіт про ПК" },
+                null,
                 sensNames.ToArray(),
                 new[] { "Запущені", "Автозапуск", "Ігри" },
                 null,
@@ -182,6 +183,7 @@ namespace TyhyiPK
             views = new[]
             {
                 new[] { pageModes, testView, svcPages[7] },
+                new[] { pageAgent },
                 sensViews.ToArray(),
                 new[] { pageProcs, autorunView, gamesView },
                 new[] { pageAuto },
@@ -196,6 +198,7 @@ namespace TyhyiPK
             viewSubs = new[]
             {
                 new[] { "Твій комп'ютер з першого погляду.", "Що дає «Тихий» режим саме на твоєму ПК.", "Одна картинка про ПК, щоб попросити допомоги." },
+                null,
                 sensSubs.ToArray(),
                 new[] { "Що працює зараз.", "Що стартує разом з Windows.", "Яка гра найбільше гріє ПК." },
                 null,

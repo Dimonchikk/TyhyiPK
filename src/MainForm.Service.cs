@@ -484,6 +484,9 @@ namespace TyhyiPK
         void ShowCrashes(List<BlueScreen> bs, List<CrashGroup> apps)
         {
             var items = new List<InfoItem>();
+            crashBlue = bs.Count(b => !b.PowerLoss && (DateTime.Now - b.Time).TotalDays <= 30);
+            crashApps = apps.Sum(g => g.Crashes + g.Hangs);
+            crashTop = apps.OrderByDescending(g => g.Crashes + g.Hangs).Select(g => g.App).FirstOrDefault();
             foreach (var b in bs)
             {
                 string title, what, advice;

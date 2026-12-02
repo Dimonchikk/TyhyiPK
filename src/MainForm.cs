@@ -28,13 +28,13 @@ namespace TyhyiPK
         static readonly string[] QuietModeKeys = { "silent", "quiet" };
         static readonly int[] HeatLimits = { 80, 85, 90 };
         // Розділи бокового меню. Номери (Sec*) використовуються по всьому коду замість «магічних» чисел.
-        const int SecHome = 0, SecSens = 1, SecApps = 2, SecAuto = 3, SecEnergy = 4, SecProtect = 5, SecCare = 6, SecSettings = 7;
+        const int SecHome = 0, SecAgent = 1, SecSens = 2, SecApps = 3, SecAuto = 4, SecEnergy = 5, SecProtect = 6, SecCare = 7, SecSettings = 8;
         const int SecModes = SecHome;   // режими — на головній сторінці «Огляду»
-        static readonly string[] NavTitles = { "Огляд", "Датчики", "Програми", "Автоматика", "Енергія", "Захист", "Догляд", "Параметри" };
-        static readonly string[] NavIcons = { "overview", "sensors", "apps", "auto", "energy", "service", "wrench", "gear" };
+        static readonly string[] NavTitles = { "Огляд", "Помічник", "Датчики", "Програми", "Автоматика", "Енергія", "Захист", "Догляд", "Параметри" };
+        static readonly string[] NavIcons = { "overview", "ai", "sensors", "apps", "auto", "energy", "service", "wrench", "gear" };
         static readonly string[] NavSubs =
         {
-            "Твій комп'ютер з першого погляду.", "Температури, диски й батарея.",
+            "Твій комп'ютер з першого погляду.", "Спитай, що з ПК, — відповім простими словами.", "Температури, диски й батарея.",
             "Що працює зараз і що стартує з Windows.", "Налаштуй один раз — далі все саме.", "Скільки споживає ПК і скільки це коштує.",
             "Антивірус, майнери й мережа.", "Очищення, Windows, збої й інтернет.", "Запуск, оновлення, дані програми й значок біля годинника.",
         };
@@ -338,6 +338,7 @@ namespace TyhyiPK
             BuildSecurity();
             BuildService();
             BuildHome();
+            BuildAgent();
             SetupNavSubs();
 
             // ── Значок біля годинника ──
