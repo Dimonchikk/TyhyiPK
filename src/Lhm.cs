@@ -17,6 +17,7 @@ namespace TyhyiPK
         public bool FanIsCpu;
         public int FanCount;
         public double GpuFanRpm = double.NaN, GpuFanPct = double.NaN;   // вентилятори відеокарти: оберти й відсоток
+        public double GpuLoad = double.NaN;                              // навантаження ядра відеокарти, %
     }
 
     static class Lhm
@@ -283,6 +284,8 @@ namespace TyhyiPK
                             }
                             continue;
                         }
+                        if (discrete && st == "Load" && (name == "GPU Core" || name == "D3D 3D") && v >= 0 && v <= 100)
+                            d.GpuLoad = double.IsNaN(d.GpuLoad) ? v : Math.Max(d.GpuLoad, v);
                         if (discrete && st == "Fan" && v >= 0 && v < 10000)
                             d.GpuFanRpm = double.IsNaN(d.GpuFanRpm) ? v : Math.Max(d.GpuFanRpm, v);
                         if (discrete && st == "Control" && v >= 0 && v <= 100)

@@ -367,6 +367,9 @@ namespace TyhyiPK
                 var q0 = Stretch(r);
                 return q0.X < r.X ? new Rectangle(r.X, q0.Y, Math.Max(Ui.S(40), q0.Right - r.X), q0.Height) : q0;
             }
+            // Написи й посилання в рядках тримають лівий край (щоб усі рядки картки починалися рівно), ширшає лише їхня ширина.
+            if (shift > 0 && (it.C is Label || it.C is LinkBtn) && r.Left < Ui.S(ColW / 2))
+                return r.Width >= Ui.S(320) ? new Rectangle(r.X, r.Y, Math.Max(r.Width, SX(r.Right) - r.X), r.Height) : r;
             if (it.C == null || it.C is StatTile || r.Width >= Ui.S(320)) return Stretch(r);
             if (shift < 0)
             {
@@ -383,8 +386,10 @@ namespace TyhyiPK
             // Кнопки під карткою тримаються купкою зліва; праворуч їде лише та, що й була притиснута до правого краю.
             if (it.C is PillBtn || it.C is LinkBtn)
                 return r.Right >= Ui.S(ColW - 60) ? new Rectangle(r.X + shift, r.Y, r.Width, r.Height) : r;
-            // Перемикачі, поля, значення праворуч у рядку — зберігають відстань до правого краю.
-            if (r.Left + r.Width / 2 >= Ui.S(ColW / 2)) return new Rectangle(r.X + shift, r.Y, r.Width, r.Height);
+            // Перемикачі, вибір режимів і поля праворуч у рядку — зберігають відстань до правого краю,
+            // щоб у всіх рядках вони стояли рівним стовпчиком біля перемикача.
+            if (r.Left + r.Width / 2 >= Ui.S(ColW / 2) || (it.C is Segmented && r.Right >= Ui.S(380)))
+                return new Rectangle(r.X + shift, r.Y, r.Width, r.Height);
             return r;
         }
 

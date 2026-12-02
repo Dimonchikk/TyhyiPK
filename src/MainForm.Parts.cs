@@ -27,6 +27,30 @@ namespace TyhyiPK
 
         static ScrollHost HostOf(Page p) { return p.Parent as ScrollHost; }
 
+        // Перенести вміст сторінки top угору сторінки dst (з підписом), а вміст dst опустити нижче.
+        void MergeAbove(Page top, Page dst, string capId, string capText)
+        {
+            int cap = Ui.S(28);
+            int h = 0;
+            foreach (var r in top.Cards) h = Math.Max(h, r.Bottom);
+            foreach (Control c in top.Controls) h = Math.Max(h, c.Bottom);
+            int dy = cap + h + Ui.S(12);
+            foreach (Control c in dst.Controls) c.Top += dy;
+            for (int i = 0; i < dst.Cards.Count; i++) { var r = dst.Cards[i]; r.Offset(0, dy); dst.Cards[i] = r; }
+            for (int i = 0; i < dst.Lines.Count; i++) { var r = dst.Lines[i]; r.Offset(0, dy); dst.Lines[i] = r; }
+            foreach (var k in dst.Captions.Keys.ToList())
+            {
+                var kv = dst.Captions[k]; var r = kv.Key; r.Offset(0, dy);
+                dst.Captions[k] = new KeyValuePair<Rectangle, string>(r, kv.Value);
+            }
+            foreach (var c in top.Controls.Cast<Control>().ToList()) { c.Top += cap; top.Controls.Remove(c); dst.Controls.Add(c); }
+            foreach (var r0 in top.Cards) { var r = r0; r.Offset(0, cap); dst.Cards.Add(r); }
+            foreach (var r0 in top.Lines) { var r = r0; r.Offset(0, cap); dst.Lines.Add(r); }
+            top.Cards.Clear(); top.Lines.Clear();
+            dst.SetCaption(capId, new Rectangle(Ui.S(40), Ui.S(8), Ui.S(520), Ui.S(18)), capText);
+            dst.Invalidate();
+        }
+
         void FitPages()
         {
             foreach (var group in views)
@@ -589,6 +613,7 @@ namespace TyhyiPK
                 if (double.IsNaN(s.GpuTemp)) s.GpuTemp = d.GpuTemp;
                 s.GpuFanRpm = d.GpuFanRpm;
                 s.GpuFanPct = d.GpuFanPct;
+                s.GpuLoad = d.GpuLoad;
                 DriveGpuFans(s, tick);
                 try
                 {
@@ -681,7 +706,7 @@ namespace TyhyiPK
     
         void ShowSnapshotTiles(Snapshot s)
         {
-            foreach (var t in new[] { mCpuTemp, sCpuTemp, hCpuT })
+            foreach (var t in new[] { mCpuTemp, sCpuTemp })
             {
                 if (!double.IsNaN(s.CpuTemp))
                 {
@@ -695,12 +720,15 @@ namespace TyhyiPK
                 mCpuLoad.Set(s.CpuLoad + "%", s.CpuLoad >= 90 ? Ui.Orange : (Color?)null, "зараз", false);
             if (!double.IsNaN(s.CpuPower)) mCpuPow.Set(Watts(s.CpuPower), null, "пакет", false);
             else mCpuPow.Set("—", Ui.Ink3, Lhm.Loaded ? "немає датчика" : "як увімкнути?", !Lhm.Loaded);
-            if (!double.IsNaN(s.GpuDraw)) mGpuPow.Set(Watts(s.GpuDraw), null, "зараз", false);
-            else mGpuPow.Set("—", Ui.Ink3, Gpu.Smi != null ? "" : "немає даних", false);
-            foreach (var t in new[] { mGpuLim, sGpuLim })
+            foreach (var t in new[] { mGpuPow, sGpuPower })
             {
-                if (!double.IsNaN(s.GpuLimit)) t.Set(Watts(s.GpuLimit), null, "найбільше", false);
+                if (!double.IsNaN(s.GpuDraw)) t.Set(Watts(s.GpuDraw), null, !double.IsNaN(s.GpuLimit) ? "з " + Watts(s.GpuLimit) : "зараз", false);
                 else t.Set("—", Ui.Ink3, "немає даних", false);
+            }
+            foreach (var t in new[] { mGpuLoad, sGpuLoad })
+            {
+                if (!double.IsNaN(s.GpuLoad)) t.Set(Math.Round(s.GpuLoad) + "%", s.GpuLoad >= 95 ? Ui.Orange : (Color?)null, "зараз", false);
+                else t.Set("—", Ui.Ink3, Lhm.Loaded ? "немає датчика" : "як увімкнути?", false);
             }
             foreach (var t in new[] { mGpuFan, sGpuFan })
             {
@@ -724,15 +752,11 @@ namespace TyhyiPK
                 if (!double.IsNaN(s.Fan)) t.Set(Math.Round(s.Fan).ToString(), null, s.FanIsCpu ? "об/хв" : "об/хв · вентилятор", false);
                 else t.Set("—", Ui.Ink3, Lhm.Loaded ? "немає датчика" : "як увімкнути?", !Lhm.Loaded);
             }
-            foreach (var t in new[] { mGpuTemp, sGpuTemp, hGpuT })
+            foreach (var t in new[] { mGpuTemp, sGpuTemp })
             {
                 if (!double.IsNaN(s.GpuTemp)) t.Set(Deg(s.GpuTemp), Ui.TempColor(s.GpuTemp), "температура", false);
                 else t.Set("—", Ui.Ink3, Gpu.Smi != null ? "" : "немає даних", false);
             }
-            if (!double.IsNaN(s.GpuDraw))
-                sGpuPower.Set(Watts(s.GpuDraw), null, "зараз", false);
-            else
-                sGpuPower.Set("—", Ui.Ink3, Gpu.Smi != null ? "" : "немає даних", false);
             if (!double.IsNaN(s.MemTotal) && s.MemTotal > 0)
             {
                 int pct = (int)Math.Round(100 * s.MemUsed / s.MemTotal);
@@ -740,7 +764,7 @@ namespace TyhyiPK
                     "з " + Math.Round(s.MemTotal / GB) + " ГБ · " + pct + "%", false);
             }
             bool hasCpu = !double.IsNaN(s.CpuPower), hasGpu = !double.IsNaN(s.GpuDraw);
-            foreach (var t in new[] { sTotal, hTotalW })
+            foreach (var t in new[] { sTotal })
             {
                 if (hasCpu && hasGpu) t.Set(Watts(s.CpuPower + s.GpuDraw), null, "процесор + карта", false);
                 else if (hasGpu) t.Set(Watts(s.GpuDraw), null, "лише карта", false);

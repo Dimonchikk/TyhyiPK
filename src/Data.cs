@@ -28,7 +28,8 @@ namespace TyhyiPK
         public double BatteryPct = double.NaN, BatteryRemainMWh = double.NaN;
         public bool BatteryOnAc = true, BatteryCharging;
         public double GpuFanRpm = double.NaN, GpuFanPct = double.NaN;   // вентилятори відеокарти
-        public bool GpuFansForced;                                      // крутяться примусово (режим «ШІ»)
+        public bool GpuFansForced;
+        public double GpuLoad = double.NaN;                            // навантаження відеокарти, %                                      // крутяться примусово (режим «ШІ»)
     }
 
     class TempSample

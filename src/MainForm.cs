@@ -28,14 +28,15 @@ namespace TyhyiPK
         static readonly string[] QuietModeKeys = { "silent", "quiet" };
         static readonly int[] HeatLimits = { 80, 85, 90 };
         // Розділи бокового меню. Номери (Sec*) використовуються по всьому коду замість «магічних» чисел.
-        const int SecHome = 0, SecModes = 1, SecSens = 2, SecApps = 3, SecAuto = 4, SecEnergy = 5, SecProtect = 6, SecCare = 7, SecSettings = 8;
-        static readonly string[] NavTitles = { "Огляд", "Режими", "Датчики", "Програми", "Автоматика", "Енергія", "Захист", "Догляд", "Параметри" };
-        static readonly string[] NavIcons = { "overview", "gauge", "sensors", "apps", "auto", "energy", "service", "wrench", "gear" };
+        const int SecHome = 0, SecSens = 1, SecApps = 2, SecAuto = 3, SecEnergy = 4, SecProtect = 5, SecCare = 6, SecSettings = 7;
+        const int SecModes = SecHome;   // режими — на головній сторінці «Огляду»
+        static readonly string[] NavTitles = { "Огляд", "Датчики", "Програми", "Автоматика", "Енергія", "Захист", "Догляд", "Параметри" };
+        static readonly string[] NavIcons = { "overview", "sensors", "apps", "auto", "energy", "service", "wrench", "gear" };
         static readonly string[] NavSubs =
         {
-            "Твій комп'ютер з першого погляду.", "Наскільки тихо чи швидко працюють процесор і відеокарта.", "Температури, диски й батарея.",
+            "Твій комп'ютер з першого погляду.", "Температури, диски й батарея.",
             "Що працює зараз і що стартує з Windows.", "Налаштуй один раз — далі все саме.", "Скільки споживає ПК і скільки це коштує.",
-            "Антивірус, майнери й мережа.", "Очищення, Windows, збої й інтернет.", "Запуск, оновлення, дані програми й значок.",
+            "Антивірус, майнери й мережа.", "Очищення, Windows, збої й інтернет.", "Запуск, оновлення, дані програми й значок біля годинника.",
         };
         const int SideW = 200, HeaderH = 92;
         int autoBottom;
@@ -53,8 +54,8 @@ namespace TyhyiPK
         static readonly string[] ThemeKeys = { "light", "dark", "glass" };
         readonly HeroCard hero;
         readonly Label lblStatus;
-        readonly StatTile mCpuTemp, mCpuLoad, mCpuPow, mFan, mGpuTemp, mGpuPow, mGpuLim, mGpuFan;
-        readonly StatTile sCpuTemp, sCpuLoad, sCpuPower, sFan, sGpuTemp, sGpuPower, sGpuLim, sGpuFan, sMem, sTotal, sUptime, sProcs, sNetDown, sNetUp, sDiskIo, sDiskFree;
+        readonly StatTile mCpuTemp, mCpuLoad, mCpuPow, mFan, mGpuTemp, mGpuLoad, mGpuPow, mGpuFan;
+        readonly StatTile sCpuTemp, sCpuLoad, sCpuPower, sFan, sGpuTemp, sGpuLoad, sGpuPower, sGpuFan, sMem, sTotal, sUptime, sProcs, sNetDown, sNetUp, sDiskIo, sDiskFree;
         readonly TempChart chart;
         readonly ProcList procList;
         readonly Toggle tgGame, tgAi, tgNight, tgBattery, tgHeat, tgAutorun;
@@ -143,8 +144,8 @@ namespace TyhyiPK
             pill.Bounds = Ui.R(SideW + 376, 56, 200, 28);
             Controls.Add(pill);
 
-            pageHome = NewPage();
             pageModes = NewPage();
+            pageHome = pageModes;   // «Зведення» і режими — одна сторінка
             pageGeneral = NewPage();
             pageSensors = NewPage();
             pageProcs = NewPage();
@@ -152,13 +153,13 @@ namespace TyhyiPK
             pageEnergy = NewPage();
             pageService = NewPage();
             pageIcon = NewPage();
-            pages = new[] { pageHome, pageModes, pageSensors, pageProcs, pageAuto, pageEnergy, pageService, pageGeneral, pageIcon };
+            pages = new[] { pageModes, pageSensors, pageProcs, pageAuto, pageEnergy, pageService, pageGeneral, pageIcon };
 
             // ── Огляд ──
             hero = new HeroCard();
             hero.Bounds = Ui.R(24, 4, 552, 72);
             hero.Set("Перевіряю комп'ютер…", "Це займе кілька секунд.", "leaf", Ui.Green);
-            pageHome.Controls.Add(hero);
+            pageModes.Controls.Add(hero);
             BuildEcoButton();
 
             // Кожна картка: угорі показники саме цієї частини, під ними — режими.
@@ -167,28 +168,28 @@ namespace TyhyiPK
             cpu.Title = "Процесор";
             cpu.Apply = Power.Apply;
             cpu.Desc = m => Modes.Get(m).Desc;
-            pageModes.SetCaption("cpu", Ui.R(40, 8, 520, 18), "Процесор");
-            pageModes.Cards.Add(Ui.R(24, 28, 552, 200));
-            mCpuTemp = Tile(pageModes, 0, 32, 80, "Температура");
-            mCpuLoad = Tile(pageModes, 1, 32, 80, "Навантаження");
-            mCpuPow = Tile(pageModes, 2, 32, 80, "Споживання");
-            mFan = Tile(pageModes, 3, 32, 80, "Кулер");
-            pageModes.Lines.Add(Ui.R(40, 116, 520, 0));
-            BuildRow(cpu, 128);
+            pageModes.SetCaption("cpu", Ui.R(40, 88, 520, 18), "Процесор");
+            pageModes.Cards.Add(Ui.R(24, 108, 552, 200));
+            mCpuTemp = Tile(pageModes, 0, 112, 80, "Температура");
+            mCpuLoad = Tile(pageModes, 1, 112, 80, "Навантаження");
+            mCpuPow = Tile(pageModes, 2, 112, 80, "Споживання");
+            mFan = Tile(pageModes, 3, 112, 80, "Кулер");
+            pageModes.Lines.Add(Ui.R(40, 196, 520, 0));
+            BuildRow(cpu, 208);
 
             gpu.Id = "gpu";
             gpu.Keys = Modes.Keys.Where(k => k != "eco" && k != "ai").ToArray();
             gpu.Title = "Відеокарта";
             gpu.Apply = Gpu.Apply;
             gpu.Desc = Gpu.Desc;
-            pageModes.SetCaption("gpu", Ui.R(40, 240, 520, 18), "Відеокарта" + (!string.IsNullOrEmpty(Gpu.Name) ? "|" + Gpu.Name : ""));
-            pageModes.Cards.Add(Ui.R(24, 260, 552, 200));
-            mGpuTemp = Tile(pageModes, 0, 264, 80, "Температура");
-            mGpuPow = Tile(pageModes, 1, 264, 80, "Споживання");
-            mGpuLim = Tile(pageModes, 2, 264, 80, "Ліміт");
-            mGpuFan = Tile(pageModes, 3, 264, 80, "Вентилятори");
-            pageModes.Lines.Add(Ui.R(40, 348, 520, 0));
-            BuildRow(gpu, 360);
+            pageModes.SetCaption("gpu", Ui.R(40, 320, 520, 18), "Відеокарта" + (!string.IsNullOrEmpty(Gpu.Name) ? "|" + Gpu.Name : ""));
+            pageModes.Cards.Add(Ui.R(24, 340, 552, 200));
+            mGpuTemp = Tile(pageModes, 0, 344, 80, "Температура");
+            mGpuLoad = Tile(pageModes, 1, 344, 80, "Навантаження");
+            mGpuPow = Tile(pageModes, 2, 344, 80, "Споживання");
+            mGpuFan = Tile(pageModes, 3, 344, 80, "Вентилятори");
+            pageModes.Lines.Add(Ui.R(40, 428, 520, 0));
+            BuildRow(gpu, 440);
 
             // ── Датчики ──
             // Окремі картки для процесора, відеокарти й системи — як на «Огляді».
@@ -201,8 +202,8 @@ namespace TyhyiPK
             pageSensors.SetCaption("sgpu", Ui.R(40, 128, 520, 18), "Відеокарта" + (!string.IsNullOrEmpty(Gpu.Name) ? "|" + Gpu.Name : ""));
             pageSensors.Cards.Add(Ui.R(24, 148, 552, 88));
             sGpuTemp = Tile(pageSensors, 0, 152, 80, "Температура");
-            sGpuPower = Tile(pageSensors, 1, 152, 80, "Споживання");
-            sGpuLim = Tile(pageSensors, 2, 152, 80, "Ліміт");
+            sGpuLoad = Tile(pageSensors, 1, 152, 80, "Навантаження");
+            sGpuPower = Tile(pageSensors, 2, 152, 80, "Споживання");
             sGpuFan = Tile(pageSensors, 3, 152, 80, "Вентилятори");
             pageSensors.SetCaption("ssys", Ui.R(40, 248, 520, 18), "Система");
             pageSensors.Cards.Add(Ui.R(24, 268, 552, 88));
@@ -242,7 +243,7 @@ namespace TyhyiPK
             // ── Автоматика ──
             int y = 8;
             RowLabel("Коли запущена гра", Ui.R(40, y, 176, 55));
-            segGame = MiniSeg(GameModeKeys, Ui.R(220, y + 12, 230, 32));
+            segGame = MiniSeg(GameModeKeys, Ui.R(270, y + 12, 230, 32));
             tgGame = NewToggle(y + 14);
             y += 56;
             pageAuto.Lines.Add(Ui.R(40, y, 536, 0));
@@ -271,7 +272,7 @@ namespace TyhyiPK
             tbTo = new TimeBox();
             tbTo.Bounds = Ui.R(208, y + 13, 66, 30);
             pageAuto.Controls.Add(tbTo);
-            segNight = MiniSeg(QuietModeKeys, Ui.R(290, y + 12, 200, 32));
+            segNight = MiniSeg(QuietModeKeys, Ui.R(300, y + 12, 200, 32));
             tgNight = NewToggle(y + 14);
             y += 56;
             pageAuto.Lines.Add(Ui.R(40, y, 536, 0));
@@ -280,7 +281,7 @@ namespace TyhyiPK
             if (hasBattery)
             {
                 RowLabel("Від батареї", Ui.R(40, y + 1, 176, 55));
-                segBattery = MiniSeg(QuietModeKeys, Ui.R(220, y + 12, 230, 32));
+                segBattery = MiniSeg(QuietModeKeys, Ui.R(270, y + 12, 230, 32));
                 tgBattery = NewToggle(y + 14);
                 y += 56;
                 pageAuto.Lines.Add(Ui.R(40, y, 536, 0));
@@ -288,7 +289,7 @@ namespace TyhyiPK
             RowLabel("Захист від перегріву", Ui.R(40, y + 1, 176, 55));
             segHeat = new Segmented();
             segHeat.Items = HeatLimits.Select(l => l + "°").ToArray();
-            segHeat.Bounds = Ui.R(220, y + 12, 180, 32);
+            segHeat.Bounds = Ui.R(320, y + 12, 180, 32);
             pageAuto.Controls.Add(segHeat);
             tgHeat = NewToggle(y + 14);
             y += 56;
@@ -392,6 +393,7 @@ namespace TyhyiPK
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
             tray.Visible = true;
             BuildIconPage();
+            MergeAbove(pageGeneral, pageIcon, "app", "Програма");   // «Параметри» — одна сторінка: спершу програма, нижче значок
             SetupUpdates();
 
             // ── Початковий стан ──
