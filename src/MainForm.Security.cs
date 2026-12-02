@@ -1,4 +1,4 @@
-// Тихий ПК — вкладка «Безпека».
+﻿// Тихий ПК — вкладка «Безпека».
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -211,14 +211,15 @@ namespace TyhyiPK
         void RefreshNavDots()
         {
             bool protect = secAlert[0] || secAlert[1] || secAlert[2];
-            nav.SetDot(5, protect);
-            nav.SetDot(2, secAlert[3]);
-            nav.SetDot(1, secAlert[4]);
-            nav.SetSubDot(5, 0, secAlert[0]);
-            nav.SetSubDot(5, 1, secAlert[1]);
-            nav.SetSubDot(5, 2, secAlert[2]);
-            nav.SetSubDot(2, 1, secAlert[3]);
-            if (views != null) nav.SetSubDot(1, sensDisks, secAlert[4]);
+            // Крапки на розділах меню — за назвами розділів, а не за номерами (порядок меню мінявся).
+            nav.SetDot(SecProtect, protect);
+            nav.SetDot(SecApps, secAlert[3]);
+            nav.SetDot(SecSens, secAlert[4]);
+            nav.SetSubDot(SecProtect, 0, secAlert[0]);
+            nav.SetSubDot(SecProtect, 1, secAlert[1]);
+            nav.SetSubDot(SecProtect, 2, secAlert[2]);
+            nav.SetSubDot(SecApps, 1, secAlert[3]);
+            if (views != null) nav.SetSubDot(SecSens, sensDisks, secAlert[4]);
         }
 
         void RunBg(Action work)
