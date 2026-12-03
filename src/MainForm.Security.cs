@@ -154,7 +154,7 @@ namespace TyhyiPK
             // ── Батарея (лише ноутбук) ──
             if (hasBattery)
             {
-                p = secPages[4] = Section(270);
+                p = secPages[4] = Section(540);
                 p.Cards.Add(Ui.R(24, 160, 552, 104));
                 barHealth = new MeterBar();
                 barHealth.Bounds = Ui.R(44, 168, 512, 42);
@@ -168,6 +168,13 @@ namespace TyhyiPK
                 bCharge = Tile(p, 2, 4, 80, "Заряд");
                 bRate = Tile(p, 3, 4, 80, "Зараз");
                 lblHealth = Note(p, "", Ui.R(28, 96, 544, 60));
+                // Як зношується батарея з часом
+                p.SetCaption("bhist", Ui.R(40, 276, 520, 18), "Як зношується батарея|максимальна ємність з часом");
+                p.Cards.Add(Ui.R(24, 296, 552, 240));
+                healthChart = new HealthChart();
+                healthChart.Bounds = Ui.R(32, 302, 536, 180);
+                p.Controls.Add(healthChart);
+                lblWear = Ui.MakeLabel(p, "Читаю історію батареї з Windows…", Ui.R(44, 486, 512, 44), Ui.Small, Ui.CInk2, Ui.CCard);
             }
 
             // ── Накопичувачі ──
@@ -543,8 +550,50 @@ namespace TyhyiPK
             {
                 var bat = hasBattery ? BatteryInfo.Read(true) : null;
                 var disks = DiskInfo.Read();
+                List<BatteryPoint> hist = null;
+                if (bat != null && (DateTime.UtcNow - histAt).TotalMinutes > 30)
+                {
+                    BatteryHistory.Record(bat);
+                    hist = BatteryHistory.Load();
+                }
+                if (hist != null) Ui_(() => ShowWear(hist));
                 Ui_(() => { secBusyHealth = false; ShowHealth(bat, disks); });
             });
+        }
+
+        HealthChart healthChart;
+        Label lblWear;
+        DateTime histAt = DateTime.MinValue;
+
+        void ShowWear(List<BatteryPoint> pts)
+        {
+            histAt = DateTime.UtcNow;
+            if (healthChart == null) return;
+            healthChart.Points = pts;
+            healthChart.Empty = "Windows не має історії цієї батареї — програма почне записувати її сама, раз на день.";
+            healthChart.Invalidate();
+            if (pts.Count < 2) { lblWear.Text = "Графік наповнюватиметься сам: програма записує ємність батареї щодня."; return; }
+            var first = pts[0];
+            var last = pts[pts.Count - 1];
+            double loss = BatteryHistory.LossPerYear(pts);
+            string text = "З " + first.Day.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("uk-UA")) + " ємність змінилась з " +
+                Math.Round(first.Pct) + "% до " + Math.Round(last.Pct) + "%.";
+            if (!double.IsNaN(loss))
+            {
+                if (loss < 0.5) text += " Батарея майже не зношується — чудово.";
+                else
+                {
+                    text += " Зараз втрачає ≈" + loss.ToString("0.#", new System.Globalization.CultureInfo("uk-UA")) + "% на рік";
+                    if (last.Pct > 80)
+                    {
+                        double years = (last.Pct - 80) / loss;
+                        text += years < 1 ? " — до 80% лишилося менше року." : " — до 80% ще ≈" + years.ToString("0.#", new System.Globalization.CultureInfo("uk-UA")) + " р.";
+                    }
+                    else text += ".";
+                    if (loss >= 8) text += " Це швидко: не тримай ноутбук постійно на 100% і в спеці.";
+                }
+            }
+            lblWear.Text = text;
         }
 
         void ShowHealth(BatteryInfo b, List<DiskInfo> disks)
