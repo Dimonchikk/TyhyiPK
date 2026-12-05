@@ -108,11 +108,11 @@ namespace TyhyiPK
             lstCleanBig.CheckChanged += (s, e) => UpdateCleanTotal();
             lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 920, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
             btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 950, 190, 36), (s, e) => CleanNow(), true);
-            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 950, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); }, false);
+            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 950, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); }, false);
             pgClean = AddStrip(p, Ui.R(24, 948, 552, 40));
             lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 996, 544, 40));
-            p.SetCaption("collama", Ui.R(40, 1048, 520, 18), "Моделі Ollama|натисни модель, щоб видалити");
-            lstOllama = SecList(p, Ui.R(24, 1068, 552, 146), "Моделей Ollama не знайдено.");
+            p.SetCaption("collama", Ui.R(40, 1048, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
+            lstOllama = SecList(p, Ui.R(24, 1068, 552, 146), "Шукаю моделі на всіх дисках…");
             lstOllama.EmptyGood = false;
             lstOllama.SelectionChanged += (s, e) => AskRemoveModel();
 
@@ -314,39 +314,75 @@ namespace TyhyiPK
             });
         }
 
-        void ShowOllama()
+        // ШІ-моделі: Ollama + файли .gguf / .safetensors на всіх локальних дисках (C, D, …).
+        // Повний пошук іде у фоні й кешується на 10 хвилин; «Порахувати ще раз» шукає заново.
+        bool modelsBusy;
+        void ShowOllama() { ShowModels(false); }
+        void ShowModels(bool force)
         {
+            if (modelsBusy) return;
+            modelsBusy = true;
+            if (lstOllama.Items.Count == 0) { lstOllama.EmptyText = "Шукаю моделі на всіх дисках…"; lstOllama.Invalidate(); }
             RunBg(() =>
             {
-                var models = Cleaner.OllamaModels();
-                Ui_(() => lstOllama.SetItems(models.Select(m => new InfoItem
+                List<LocalModel> models = null;
+                try { models = AiModels.Find(force); } catch { }
+                if (models == null) models = new List<LocalModel>();
+                Ui_(() =>
                 {
-                    Title = m.Name,
-                    Sub = "локальна ШІ-модель",
-                    Right = Cleaner.Size(m.Bytes),
-                    RightColor = m.Bytes >= (5L << 30) ? Ui.Orange : (Color?)null,
-                    IconKey = "ai",
-                    Dot = Modes.Get("ai").Color,
-                    Tag = m.Name,
-                }).ToList()));
+                    modelsBusy = false;
+                    lstOllama.EmptyText = "ШІ-моделей не знайдено ні в Ollama, ні на дисках.";
+                    lstOllama.SetItems(models.Select(m => new InfoItem
+                    {
+                        Title = m.Name,
+                        Sub = (m.Running ? "▶ запущено зараз (" + m.RunningBy + ") · " : "")
+                            + (m.IsOllama ? "Ollama" : m.Kind + " · " + ShortPath(m.Folder))
+                            + (m.Files.Count > 1 ? " · частин: " + m.Files.Count : ""),
+                        Right = m.Bytes > 0 ? Cleaner.Size(m.Bytes) : "—",
+                        RightColor = m.Bytes >= (5L << 30) ? Ui.Orange : (Color?)null,
+                        IconKey = "ai",
+                        Dot = m.Running ? Ui.Green : Modes.Get("ai").Color,
+                        Tag = m,
+                    }).ToList());
+                });
             });
+        }
+
+        static string ShortPath(string dir)
+        {
+            if (string.IsNullOrEmpty(dir)) return "";
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (dir.StartsWith(home, StringComparison.OrdinalIgnoreCase)) dir = "~" + dir.Substring(home.Length);
+            return dir.Length > 46 ? dir.Substring(0, 20) + "…" + dir.Substring(dir.Length - 24) : dir;
         }
 
         void AskRemoveModel()
         {
             var it = lstOllama.SelectedItem;
             if (it == null) return;
-            string name = (string)it.Tag;
+            var m = it.Tag as LocalModel;
             lstOllama.Selected = -1;
-            if (MessageBox.Show("Видалити модель «" + name + "» (" + it.Right + ")?\nЯкщо знадобиться — Ollama завантажить її знову.", "Тихий ПК",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (m == null) return;
+            if (m.Running)
+            {
+                MessageBox.Show("Модель «" + m.Name + "» зараз запущена в " + m.RunningBy + ".\nСпершу зупини його, а потім видали модель.", "Тихий ПК",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string q = m.IsOllama
+                ? "Видалити модель «" + m.Name + "» (" + it.Right + ")?\nЯкщо знадобиться — Ollama завантажить її знову."
+                : "Видалити модель «" + m.Name + "» (" + it.Right + ")?\n\n" + string.Join("\n", m.Files.Take(4)) + (m.Files.Count > 4 ? "\n…" : "")
+                  + "\n\nФайли підуть у Кошик — їх можна буде відновити.";
+            if (MessageBox.Show(q, "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             RunBg(() =>
             {
-                bool ok = Cleaner.RemoveOllama(name);
+                bool ok = m.IsOllama ? Cleaner.RemoveOllama(m.Name) : AiModels.ToRecycleBin(m.Files);
+                AiModels.Forget();
                 Ui_(() =>
                 {
-                    if (!ok) MessageBox.Show("Не вдалося видалити. Переконайся, що Ollama встановлена, і спробуй ще раз.", "Тихий ПК");
-                    ShowOllama();
+                    if (!ok) MessageBox.Show(m.IsOllama ? "Не вдалося видалити. Переконайся, що Ollama встановлена, і спробуй ще раз."
+                        : "Не вдалося видалити. Можливо, файл зайнятий програмою, яка його використовує: закрий її й спробуй ще раз.", "Тихий ПК");
+                    ShowModels(true);
                     MeasureStorage(true);
                 });
             });
