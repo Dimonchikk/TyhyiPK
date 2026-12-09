@@ -554,7 +554,7 @@ namespace TyhyiPK
                 if (bat != null && (DateTime.UtcNow - histAt).TotalMinutes > 30)
                 {
                     BatteryHistory.Record(bat);
-                    hist = BatteryHistory.Load();
+                    hist = BatteryHistory.Load(bat);
                 }
                 if (hist != null) Ui_(() => ShowWear(hist));
                 Ui_(() => { secBusyHealth = false; ShowHealth(bat, disks); });
@@ -572,12 +572,22 @@ namespace TyhyiPK
             healthChart.Points = pts;
             healthChart.Empty = "Windows не має історії цієї батареї — програма почне записувати її сама, раз на день.";
             healthChart.Invalidate();
-            if (pts.Count < 2) { lblWear.Text = "Графік наповнюватиметься сам: програма записує ємність батареї щодня."; return; }
+            var uk = new System.Globalization.CultureInfo("uk-UA");
+            var repl = BatteryHistory.ReplacedOn;
+            string replText = repl.HasValue ? "Схоже, батарею замінено " + repl.Value.ToString("d MMMM yyyy", uk) + ", тож графік показує лише нову. " : "";
+            if (pts.Count < 2)
+            {
+                lblWear.Text = repl.HasValue
+                    ? "Схоже, батарею замінено " + repl.Value.ToString("d MMMM yyyy", uk) + " — графік почнеться з нової, перші точки з'являться за кілька днів."
+                    : "Графік наповнюватиметься сам: програма записує ємність батареї щодня.";
+                return;
+            }
             var first = pts[0];
             var last = pts[pts.Count - 1];
             double loss = BatteryHistory.LossPerYear(pts);
-            string text = "З " + first.Day.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("uk-UA")) + " ємність змінилась з " +
-                Math.Round(first.Pct) + "% до " + Math.Round(last.Pct) + "%.";
+            string text = replText + "З " + first.Day.ToString("d MMMM yyyy", uk) + " ємність змінилась з " +
+                Math.Min(100, Math.Round(first.Pct)) + "% до " + Math.Min(100, Math.Round(last.Pct)) + "%.";
+            if (double.IsNaN(loss) && repl.HasValue) text += " Оцінку зносу покажу, коли назбирається хоча б місяць даних.";
             if (!double.IsNaN(loss))
             {
                 if (loss < 0.5) text += " Батарея майже не зношується — чудово.";
@@ -641,6 +651,7 @@ namespace TyhyiPK
                     {
                         string sub = (double.IsNaN(h) ? "" : "Максимальна ємність " + Math.Min(100, Math.Round(h)) + "%") +
                             (double.IsNaN(b.Cycles) ? "" : " · циклів: " + Math.Round(b.Cycles)) + (double.IsNaN(c) ? "" : " · заряд " + Math.Round(c) + "%") + ".";
+                        if (!double.IsNaN(c) && c <= 10 && !b.PowerOnline) sub += " Заряд майже скінчився — підключи зарядку.";
                         if (double.IsNaN(h)) heroBat.Set("Стан батареї невідомий.", "Драйвер не повідомляє ємність.", "battery", Ui.Ink3);
                         else if (h >= 80) heroBat.Set("Батарея в нормі.", sub, "battery", Ui.Green);
                         else if (h >= 60) heroBat.Set("Батарея трохи зношена.", sub, "battery", Ui.Orange);

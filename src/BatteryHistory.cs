@@ -1,4 +1,4 @@
-// Тихий ПК — як зношується батарея: історія максимальної ємності з дня встановлення Windows.
+﻿// Тихий ПК — як зношується батарея: історія максимальної ємності з дня встановлення Windows.
 // Джерела: звіт Windows про батарею (powercfg /batteryreport — там щоденна історія ємності)
 // плюс власні заміри програми раз на день. Малює графік і рахує, скільки відсотків губиться за рік.
 using System;
@@ -34,7 +34,8 @@ namespace TyhyiPK
             {
                 string day = DateTime.Today.ToString("yyyy-MM-dd");
                 var lines = File.Exists(OwnFile) ? File.ReadAllLines(OwnFile).ToList() : new List<string>();
-                if (lines.Any(l => l.StartsWith(day))) return;
+                // Сьогоднішній замір переписуємо: батарею могли замінити посеред дня.
+                lines.RemoveAll(l => l.StartsWith(day));
                 lines.Add(day + ";" + Math.Round(b.FullMWh) + ";" + Math.Round(b.DesignMWh));
                 Directory.CreateDirectory(Path.GetDirectoryName(OwnFile));
                 File.WriteAllLines(OwnFile, lines);
@@ -42,8 +43,12 @@ namespace TyhyiPK
             catch { }
         }
 
-        // Уся історія: звіт Windows + власні заміри, по одній точці на тиждень (щоб графік був рівний).
-        public static List<BatteryPoint> Load()
+        // Дата, коли батарею, схоже, замінили (ємність різко зросла), або null.
+        public static DateTime? ReplacedOn;
+
+        // Уся історія: звіт Windows + власні заміри + поточний замір, по одній точці на тиждень (щоб графік був рівний).
+        // Якщо батарею замінили, лишається лише історія нової батареї.
+        public static List<BatteryPoint> Load(BatteryInfo cur)
         {
             var pts = new List<BatteryPoint>();
             pts.AddRange(FromReport());
@@ -59,10 +64,40 @@ namespace TyhyiPK
                     }
             }
             catch { }
-            return pts.Where(p => !double.IsNaN(p.Pct) && p.Pct > 20)
-                .GroupBy(p => p.Day.Date.AddDays(-(int)p.Day.DayOfWeek))
+            if (cur != null && cur.Present && cur.FullMWh > 0 && cur.DesignMWh > 0)
+                pts.Add(new BatteryPoint { Day = DateTime.Today, Full = cur.FullMWh, Design = cur.DesignMWh });
+
+            // По одній точці на день: останній замір дня (поточний — найсвіжіший).
+            var days = pts.Where(p => !double.IsNaN(p.Pct) && p.Pct > 5)
+                .GroupBy(p => p.Day.Date).Select(g => g.Last()).OrderBy(p => p.Day).ToList();
+
+            // Заміна батареї: ємність стрибнула вгору на 20+ пунктів або змінилась заводська ємність.
+            ReplacedOn = null;
+            for (int i = days.Count - 1; i > 0; i--)
+            {
+                var a = days[i - 1]; var b = days[i];
+                if (b.Pct - a.Pct >= 20 || Math.Abs(b.Design - a.Design) > a.Design * 0.05)
+                {
+                    ReplacedOn = b.Day;
+                    days = days.Skip(i).ToList();
+                    break;
+                }
+            }
+
+            DateTime start = days.Count > 0 ? days[0].Day : DateTime.Today;
+            var weeks = days.GroupBy(p => { var w = p.Day.AddDays(-(int)p.Day.DayOfWeek); return w < start ? start : w; })
                 .Select(g => new BatteryPoint { Day = g.Key, Full = g.Average(x => x.Full), Design = g.Average(x => x.Design) })
                 .OrderBy(p => p.Day).ToList();
+            // Остання точка — найсвіжіший замір, а не середнє за тиждень: графік закінчується тим, що зараз.
+            if (days.Count > 0 && weeks.Count > 0)
+            {
+                var lastDay = days[days.Count - 1];
+                var w = weeks[weeks.Count - 1];
+                if (w.Day == lastDay.Day) weeks[weeks.Count - 1] = lastDay;
+                else weeks.Add(lastDay);
+                if (weeks.Count >= 2 && weeks[weeks.Count - 1].Day == weeks[weeks.Count - 2].Day) weeks.RemoveAt(weeks.Count - 2);
+            }
+            return weeks;
         }
 
         static List<BatteryPoint> FromReport()
@@ -126,7 +161,7 @@ namespace TyhyiPK
             var plot = new Rectangle(padL, padT, Width - padL - padR, Height - padT - padB);
             if (pts == null || pts.Count < 2)
             {
-                Ui.Text(g, pts == null || pts.Count == 0 ? Empty : "Поки є лише один замір — графік з'явиться за кілька днів.", Ui.Small,
+                Ui.Text(g, pts == null || pts.Count == 0 ? Empty : BatteryHistory.ReplacedOn.HasValue ? "Нова батарея: " + Math.Min(100, Math.Round(pts[0].Pct)) + "%. Графік з'явиться за кілька днів." : "Поки є лише один замір — графік з'явиться за кілька днів.", Ui.Small,
                     new Rectangle(0, 0, Width, Height), Ui.Ink3, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
             }
