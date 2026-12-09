@@ -242,7 +242,7 @@ namespace TyhyiPK
 
             // ── Автоматика ──
             int y = 8;
-            RowLabel("Коли запущена гра", Ui.R(40, y, 176, 55));
+            RowLabel("Коли запущена гра", Ui.R(40, y + 4, 176, 48));
             segGame = MiniSeg(GameModeKeys, Ui.R(270, y + 12, 230, 32));
             tgGame = NewToggle(y + 14);
             y += 56;
@@ -264,11 +264,11 @@ namespace TyhyiPK
             tgAi = NewToggle(y + 14);
             y += 56;
             pageAuto.Lines.Add(Ui.R(40, y, 520, 0));
-            RowLabel("Вночі з", Ui.R(40, y + 1, 68, 55));
+            RowLabel("Вночі з", Ui.R(40, y + 4, 68, 48));
             tbFrom = new TimeBox();
             tbFrom.Bounds = Ui.R(102, y + 13, 62, 30);
             pageAuto.Controls.Add(tbFrom);
-            RowLabel("до", Ui.R(164, y + 1, 30, 55)).TextAlign = ContentAlignment.MiddleCenter;
+            RowLabel("до", Ui.R(164, y + 4, 30, 48)).TextAlign = ContentAlignment.MiddleCenter;
             tbTo = new TimeBox();
             tbTo.Bounds = Ui.R(194, y + 13, 62, 30);
             pageAuto.Controls.Add(tbTo);
@@ -280,13 +280,13 @@ namespace TyhyiPK
             tgBattery = new Toggle();
             if (hasBattery)
             {
-                RowLabel("Від батареї", Ui.R(40, y + 1, 176, 55));
+                RowLabel("Від батареї", Ui.R(40, y + 4, 176, 48));
                 segBattery = MiniSeg(QuietModeKeys, Ui.R(270, y + 12, 230, 32));
                 tgBattery = NewToggle(y + 14);
                 y += 56;
                 pageAuto.Lines.Add(Ui.R(40, y, 520, 0));
             }
-            RowLabel("Захист від перегріву", Ui.R(40, y + 1, 176, 55));
+            RowLabel("Захист від перегріву", Ui.R(40, y + 4, 176, 48));
             segHeat = new Segmented();
             segHeat.Items = HeatLimits.Select(l => l + "°").ToArray();
             segHeat.Bounds = Ui.R(270, y + 12, 230, 32);
@@ -324,7 +324,7 @@ namespace TyhyiPK
             tgWeekly = NewToggle(pageGeneral, gy + 14);
             gy += 56;
             pageGeneral.Lines.Add(Ui.R(40, gy, 520, 0));
-            RowLabel(pageGeneral, "Запускати разом з Windows", Ui.R(40, gy + 1, 400, 55));
+            RowLabel(pageGeneral, "Запускати разом з Windows", Ui.R(40, gy + 4, 400, 48));
             tgAutorun = NewToggle(pageGeneral, gy + 14);
             gy += 56;
             pageGeneral.Lines.Add(Ui.R(40, gy, 520, 0));
