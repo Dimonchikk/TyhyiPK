@@ -1,4 +1,4 @@
-// Тихий ПК — вкладка «Безпека»: антивірус, детектор майнерів, мережа, автозапуск, здоров'я дисків.
+﻿// Тихий ПК — вкладка «Безпека»: антивірус, детектор майнерів, мережа, автозапуск, здоров'я дисків.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -325,15 +325,20 @@ namespace TyhyiPK
         }
 
         // Перевірка «просто зараз», без очікування простою: хто вантажить ПК саме в цю мить.
-        public List<Finding> CheckNow()
+        // step(назва кроку, від, до, секунд) — для стрічки виконання на вкладці «Майнери».
+        public List<Finding> CheckNow(Action<string, double, double, double> step = null)
         {
+            if (step != null) step("заміряю, хто вантажить процесор", 0, 0.45, 2.5);
             Measure();
-            System.Threading.Thread.Sleep(2000);
+            System.Threading.Thread.Sleep(2500);
             var cpuNow = Measure();
             HashSet<int> gpuPids = null;
             Dictionary<int, int> pool = null;
+            if (step != null) step("дивлюся, хто працює на відеокарті", 0.45, 0.65, 1.2);
             try { gpuPids = NvidiaComputePids(); } catch { }
+            if (step != null) step("шукаю з'єднання з майнінг-пулами", 0.65, 0.85, 1.2);
             try { pool = Net.PoolConnections(); } catch { }
+            if (step != null) step("перевіряю підписи й розташування файлів", 0.85, 0.98, 1.2);
             var res = new List<Finding>();
             foreach (var kv in tracks)
             {

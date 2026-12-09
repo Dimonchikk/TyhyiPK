@@ -49,7 +49,8 @@ namespace TyhyiPK
             return p;
         }
 
-        ProgressStrip pgScan, pgClean, pgSpeed, pgWin, pgTest;
+        ProgressStrip pgScan, pgClean, pgSpeed, pgWin, pgTest, pgMiner;
+        PillBtn btnMinerCheck, btnMinerFile, btnMinerKill;
         PillBtn btnDefOpen, btnCleanRecount;
         Label lblTestNote;
 
@@ -118,9 +119,11 @@ namespace TyhyiPK
             lstMiners = SecList(p, Ui.R(24, 126, 552, 276), "Нічого підозрілого не знайдено");
             lstMiners.Icons = true;
             lstMiners.EmptyGood = true;
-            SecBtn(p, "Перевірити зараз", Ui.R(24, 412, 170, 36), (s, e) => MinerCheckNow(), true);
-            SecBtn(p, "Показати файл", Ui.R(202, 412, 150, 36), (s, e) => ShowSelectedFile(lstMiners), false);
-            SecBtn(p, "Закрити процес", Ui.R(360, 412, 160, 36), (s, e) => KillFromList(lstMiners), false).Fore = () => Ui.Red;
+            btnMinerCheck = SecBtn(p, "Перевірити зараз", Ui.R(24, 412, 170, 36), (s, e) => MinerCheckNow(), true);
+            btnMinerFile = SecBtn(p, "Показати файл", Ui.R(202, 412, 150, 36), (s, e) => ShowSelectedFile(lstMiners), false);
+            btnMinerKill = SecBtn(p, "Закрити процес", Ui.R(360, 412, 160, 36), (s, e) => KillFromList(lstMiners), false);
+            btnMinerKill.Fore = () => Ui.Red;
+            pgMiner = AddStrip(p, Ui.R(24, 410, 552, 40));
 
             // ── Мережа ──
             p = secPages[2] = Section(452);
@@ -373,11 +376,19 @@ namespace TyhyiPK
             if (minerChecking) return;
             minerChecking = true;
             lblMinerState.Text = "Перевіряю, хто вантажить ПК просто зараз…";
+            heroMiner.Set("Перевіряю…", "Дивлюся на процесор, відеокарту й з'єднання з інтернетом.", "cpu", Ui.Blue);
+            pgMiner.Start("Пошук майнерів", 6.5, btnMinerCheck, btnMinerFile, btnMinerKill);
             RunBg(() =>
             {
                 List<Finding> f;
-                lock (miner) f = miner.CheckNow();
-                Ui_(() => { minerChecking = false; ShowMiners(f, 0, true); });
+                lock (miner) f = miner.CheckNow((step, a, b, sec) => Ui_(() => pgMiner.Phase(step, a, b, sec)));
+                Ui_(() =>
+                {
+                    minerChecking = false;
+                    int bad = f.Count(x => x.Level >= 1);
+                    pgMiner.Finish(bad == 0, bad == 0 ? "Нічого підозрілого не знайдено" : "Підозрілих процесів: " + bad);
+                    ShowMiners(f, 0, true);
+                });
             });
         }
 
