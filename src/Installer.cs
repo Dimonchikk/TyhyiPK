@@ -1,6 +1,6 @@
 // Тихий ПК — встановлення. Інсталятор Tykhyi-PK-setup.exe — це сама програма (без обгорток):
 // якщо файл називається «…setup…» або запущений з ключем /install, він ставить себе в папку користувача.
-// Без PowerShell, без прав адміністратора й без автозапуску: запуск разом з Windows користувач вмикає сам у програмі.
+// Без PowerShell і без прав адміністратора. Запуск разом з Windows вмикається під час першого запуску (вимкнути — у «Параметрах»).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -139,6 +139,16 @@ namespace TyhyiPK
                 Fail("Не вдалося скопіювати програму в " + Dir + ". Закрий «Тихий ПК» і спробуй ще раз.");
                 return;
             }
+            // Нове встановлення: оновлення, самооновлення, підсумок тижня й запуск разом з Windows — увімкнені.
+            // Автозапуск увімкне сама програма під час першого запуску (їй потрібні права адміністратора для завдання).
+            if (!update)
+            {
+                Settings.SetBool("UpdateCheck", true);
+                Settings.SetBool("UpdateAuto", true);
+                Settings.SetBool("WeekSummary", true);
+                Settings.Set("AutorunFirst", "1");
+            }
+
             // Бібліотеки датчиків — звичайними файлами в папку lib.
             Lhm.Extract(Path.Combine(Dir, "lib"));
 

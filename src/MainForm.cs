@@ -482,7 +482,13 @@ namespace TyhyiPK
                 ThreadPool.RegisterWaitForSingleObject(showSignal, (st, to) => { try { BeginInvoke(new MethodInvoker(ShowWindow)); } catch { } }, null, -1, false);
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                bool en = Autostart.Enabled();   // лише читаємо: автозапуск змінює тільки сам користувач перемикачем
+                // Після нового встановлення автозапуск вмикається один раз; далі його змінює лише сам користувач перемикачем.
+                if (Settings.Get("AutorunFirst", "") == "1")
+                {
+                    Settings.Set("AutorunFirst", "");
+                    Autostart.Set(true);
+                }
+                bool en = Autostart.Enabled();
                 try { BeginInvoke(new MethodInvoker(() => tgAutorun.Checked = en)); } catch { }
             });
             var th = new Thread(SensorLoop);
