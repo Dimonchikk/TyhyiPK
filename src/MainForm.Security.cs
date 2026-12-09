@@ -31,7 +31,7 @@ namespace TyhyiPK
             p.Controls.Add(h);
             return h;
         }
-        PillBtn btnAutoToggle;
+        PillBtn btnAutoOn, btnAutoOff;
         StatTile bMax, bCycles, bCharge, bRate;
 
         readonly MinerWatch miner = new MinerWatch();
@@ -144,15 +144,12 @@ namespace TyhyiPK
             lstAuto = SecList(p, Ui.R(24, 46, 552, 350), "Автозапуск порожній");
             lstAuto.Icons = true;
             lstAuto.EmptyIcon = "apps";
-            btnAutoToggle = SecBtn(p, "Вимкнути", Ui.R(24, 406, 130, 36), (s, e) => ToggleAutorun(), true);
-            SecBtn(p, "Показати файл", Ui.R(162, 406, 150, 36), (s, e) => ShowSelectedFile(lstAuto), false);
-            SecBtn(p, "Усе гаразд", Ui.R(320, 406, 130, 36), (s, e) => AcceptAutoruns(), false);
-            lstAuto.SelectionChanged += (s, e) =>
-            {
-                var it = lstAuto.SelectedItem;
-                var a = it != null ? it.Tag as AutoItem : null;
-                btnAutoToggle.Text = a != null && a.Disabled ? "Увімкнути" : "Вимкнути";
-            };
+            // Дві окремі кнопки: синьою стає та, що підходить вибраному запису.
+            btnAutoOn = SecBtn(p, "Увімкнути", Ui.R(24, 406, 124, 36), (s, e) => SetAutorun(true), false);
+            btnAutoOff = SecBtn(p, "Вимкнути", Ui.R(156, 406, 124, 36), (s, e) => SetAutorun(false), true);
+            SecBtn(p, "Показати файл", Ui.R(288, 406, 146, 36), (s, e) => ShowSelectedFile(lstAuto), false);
+            SecBtn(p, "Усе гаразд", Ui.R(442, 406, 124, 36), (s, e) => AcceptAutoruns(), false);
+            lstAuto.SelectionChanged += (s, e) => MarkAutoButtons();
 
             // ── Батарея (лише ноутбук) ──
             if (hasBattery)
@@ -531,11 +528,24 @@ namespace TyhyiPK
             RunBg(() => { var a = Autoruns.Read(); Ui_(() => ShowAutoruns(a)); });
         }
 
-        void ToggleAutorun()
+        // Підсвічує кнопку, яка має сенс для вибраного запису: вимкнений — «Увімкнути», увімкнений — «Вимкнути».
+        void MarkAutoButtons()
+        {
+            var a = SelectedAuto();
+            bool on = a != null && a.Disabled;
+            Func<Color> blue = () => Ui.Blue, white = () => Color.White, ink = () => Ui.Blue;
+            btnAutoOn.FillColor = on ? blue : null; btnAutoOn.Fore = on ? white : ink;
+            btnAutoOff.FillColor = on ? null : blue; btnAutoOff.Fore = on ? ink : white;
+            btnAutoOn.Invalidate(); btnAutoOff.Invalidate();
+        }
+
+        void SetAutorun(bool enable)
         {
             var a = SelectedAuto();
             if (a == null) { MessageBox.Show("Спочатку вибери запис у списку.", "Тихий ПК"); return; }
-            if (!a.Disabled && MessageBox.Show("Вимкнути автозапуск «" + a.Name + "»?\nПрограма не видаляється, просто не стартуватиме разом з Windows. Увімкнути назад можна тут же.",
+            if (enable && !a.Disabled) { MessageBox.Show("«" + a.Name + "» уже запускається разом з Windows.", "Тихий ПК"); return; }
+            if (!enable && a.Disabled) { MessageBox.Show("«" + a.Name + "» уже вимкнено. Щоб повернути, натисни «Увімкнути».", "Тихий ПК"); return; }
+            if (!enable && MessageBox.Show("Вимкнути автозапуск «" + a.Name + "»?\nПрограма не видаляється, просто не стартуватиме разом з Windows. Увімкнути назад можна тут же.",
                     "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             string err = Autoruns.Toggle(a);
             if (err != null) MessageBox.Show("Не вдалося змінити автозапуск:\n" + err, "Тихий ПК", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -648,7 +658,7 @@ namespace TyhyiPK
                     {
                         double mins = b.Charging || b.PowerOnline ? double.NaN : BatteryForecast.Minutes(b.RemainingMWh);
                         bRate.Set((b.Charging ? "+" : "−") + Watts(b.RateW), null,
-                            b.Charging ? "в батарею" : !double.IsNaN(mins) ? "вистачить ≈ " + BatteryForecast.Text(mins) : "з батареї", false);
+                            b.Charging ? "в батарею" : !double.IsNaN(mins) ? "ще ≈ " + BatteryForecast.Text(mins) : "з батареї", false);   // коротко, як у «Зведенні»: довге «вистачить…» обрізалося
                     }
                     lblHealth.Text = (b.Name != "" ? b.Name + ". " : "") + b.Verdict();
                     if (barHealth != null)

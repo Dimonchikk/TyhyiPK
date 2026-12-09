@@ -615,6 +615,7 @@ namespace TyhyiPK
                 s.GpuFanRpm = d.GpuFanRpm;
                 s.GpuFanPct = d.GpuFanPct;
                 s.GpuLoad = d.GpuLoad;
+                s.CpuClock = d.CpuClock; s.GpuClock = d.GpuClock; s.GpuMemUsed = d.GpuMemUsed; s.GpuMemTotal = d.GpuMemTotal;
                 DriveGpuFans(s, tick);
                 try
                 {
@@ -704,6 +705,9 @@ namespace TyhyiPK
 
         static string Watts(double w) { return Math.Round(w) + " Вт"; }
         static string Deg(double t) { return Math.Round(t) + "°"; }
+        static readonly System.Globalization.CultureInfo Uk = new System.Globalization.CultureInfo("uk-UA");
+        static string Ghz(double mhz) { return (mhz / 1000).ToString("0.0", Uk) + " ГГц"; }
+        static string Gb(double mb) { return (mb / 1024).ToString(mb >= 10240 ? "0" : "0.0", Uk) + " ГБ"; }
     
         void ShowSnapshotTiles(Snapshot s)
         {
@@ -733,8 +737,16 @@ namespace TyhyiPK
             }
             foreach (var t in new[] { mGpuFan, sGpuFan })
             {
+                t.Caption = "Вентилятори";
                 if (!double.IsNaN(s.GpuFanRpm)) t.Set(Math.Round(s.GpuFanRpm).ToString(), null, s.GpuFansForced ? "об/хв · примусово" : "об/хв", false);
                 else if (!double.IsNaN(s.GpuFanPct)) t.Set(Math.Round(s.GpuFanPct) + "%", null, "швидкість", false);
+                // Датчика обертів немає (на ноутбуках їх крутить плата) — показуємо відеопам'ять або частоту.
+                else if (!double.IsNaN(s.GpuMemUsed) && !double.IsNaN(s.GpuMemTotal))
+                {
+                    t.Caption = "Відеопам'ять";
+                    t.Set(Gb(s.GpuMemUsed), s.GpuMemUsed / s.GpuMemTotal >= 0.9 ? Ui.Orange : (Color?)null, "з " + Gb(s.GpuMemTotal), false);
+                }
+                else if (!double.IsNaN(s.GpuClock)) { t.Caption = "Частота"; t.Set(Ghz(s.GpuClock), null, "ядро відеокарти", false); }
                 else t.Set("—", Ui.Ink3, Lhm.Loaded ? "немає датчика" : "як увімкнути?", false);
             }
             if (pageSensors.Visible)
@@ -750,7 +762,10 @@ namespace TyhyiPK
             else sCpuPower.Set("—", Ui.Ink3, Lhm.Loaded ? "немає датчика" : "як увімкнути?", !Lhm.Loaded);
             foreach (var t in new[] { mFan, sFan })
             {
+                t.Caption = "Кулер";
                 if (!double.IsNaN(s.Fan)) t.Set(Math.Round(s.Fan).ToString(), null, s.FanIsCpu ? "об/хв" : "об/хв · вентилятор", false);
+                // Датчика обертів немає — показуємо середню частоту ядер.
+                else if (!double.IsNaN(s.CpuClock)) { t.Caption = "Частота"; t.Set(Ghz(s.CpuClock), null, "у середньому", false); }
                 else t.Set("—", Ui.Ink3, Lhm.Loaded ? "немає датчика" : "як увімкнути?", !Lhm.Loaded);
             }
             foreach (var t in new[] { mGpuTemp, sGpuTemp })

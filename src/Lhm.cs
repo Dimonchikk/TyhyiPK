@@ -18,6 +18,9 @@ namespace TyhyiPK
         public int FanCount;
         public double GpuFanRpm = double.NaN, GpuFanPct = double.NaN;   // вентилятори відеокарти: оберти й відсоток
         public double GpuLoad = double.NaN;                              // навантаження ядра відеокарти, %
+        // Запасні показники для плиток, коли датчика обертів немає (типово на ноутбуках):
+        public double CpuClock = double.NaN, GpuClock = double.NaN;      // частота, МГц (процесор — середня по ядрах)
+        public double GpuMemUsed = double.NaN, GpuMemTotal = double.NaN; // відеопам'ять, МБ
     }
 
     static class Lhm
@@ -261,6 +264,7 @@ namespace TyhyiPK
                     double best = double.NaN;
                     int bestRank = 99;
                     bool discrete = isGpu && type != "GpuIntel";
+                    double clkSum = 0; int clkN = 0;
                     if (discrete && fanControls == null) newControls = newControls ?? new List<object>();
                     foreach (object s in Sensors(hw))
                     {
@@ -291,6 +295,10 @@ namespace TyhyiPK
                         if (discrete && st == "Control" && v >= 0 && v <= 100)
                             d.GpuFanPct = double.IsNaN(d.GpuFanPct) ? v : Math.Max(d.GpuFanPct, v);
                         if (isCpu && st == "Power" && (name == "Package" || name == "CPU Package") && v > 0) d.CpuPower = v;
+                        if (isCpu && st == "Clock" && (name.StartsWith("Core #") || name.StartsWith("CPU Core #")) && v > 100 && v < 10000) { clkSum += v; clkN++; }
+                        if (discrete && st == "Clock" && name == "GPU Core" && v > 0 && v < 10000) d.GpuClock = v;
+                        if (discrete && st == "SmallData" && name == "GPU Memory Used" && v >= 0) d.GpuMemUsed = v;
+                        if (discrete && st == "SmallData" && name == "GPU Memory Total" && v > 0) d.GpuMemTotal = v;
                         // Дискретна карта (вбудована Intel уже входить у споживання процесора).
                         if (isGpu && type != "GpuIntel" && st == "Power" && (name == "GPU Package" || name == "GPU Power" || name == "GPU Board Power") && v > 0 && v < 1000)
                             d.GpuPower = double.IsNaN(d.GpuPower) ? v : Math.Max(d.GpuPower, v);
@@ -298,6 +306,7 @@ namespace TyhyiPK
                         int rank = isCpu ? CpuRank(name) : name == "GPU Core" ? 0 : name == "GPU Hot Spot" ? 2 : 5;
                         if (rank < bestRank || (rank == bestRank && v > best)) { best = v; bestRank = rank; }
                     }
+                    if (isCpu && clkN > 0) d.CpuClock = clkSum / clkN;
                     if (double.IsNaN(best)) continue;
                     if (isCpu && (double.IsNaN(d.CpuTemp) || best > d.CpuTemp)) d.CpuTemp = best;
                     if (isGpu && double.IsNaN(d.GpuTemp)) d.GpuTemp = best;
