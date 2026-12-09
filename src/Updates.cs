@@ -1,10 +1,12 @@
-// Тихий ПК — перевірка оновлень: сама питає GitHub (одразу після запуску й щогодини), який номер останнього релізу.
-// Програма нічого сама не завантажує й не запускає: кнопка «Оновити» відкриває завантаження інсталятора в браузері,
-// а інсталятор сам закриває стару версію й ставить нову поверх (налаштування зберігаються).
+// Тихий ПК — оновлення: сама питає GitHub (одразу після запуску й щогодини), який номер останнього релізу.
+// Якщо ввімкнено «Оновлювати самостійно», завантажує інсталятор з релізу, звіряє його контрольну суму SHA-256
+// з тією, що показує GitHub, і ставить нову версію тихо, коли ти не користуєшся ПК (налаштування зберігаються).
 using System;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace TyhyiPK
@@ -21,6 +23,13 @@ namespace TyhyiPK
         {
             get { return Settings.GetBool("UpdateCheck", true); }
             set { Settings.SetBool("UpdateCheck", value); }
+        }
+
+        // Оновлюватися самостійно: завантажити й встановити без кнопок.
+        public static bool Auto
+        {
+            get { return Settings.GetBool("UpdateAuto", true); }
+            set { Settings.SetBool("UpdateAuto", value); }
         }
 
         // Новіша версія, якщо вона є (запам'ятовується між запусками), інакше null.
@@ -70,8 +79,14 @@ namespace TyhyiPK
                 using (var resp = req.GetResponse())
                 using (var sr = new StreamReader(resp.GetResponseStream()))
                 {
-                    var m = Regex.Match(sr.ReadToEnd(), "\"tag_name\"\\s*:\\s*\"[vV]?([0-9]+(?:\\.[0-9]+)*)\"");
-                    return m.Success ? m.Groups[1].Value : null;
+                    string json = sr.ReadToEnd();
+                    var m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"[vV]?([0-9]+(?:\\.[0-9]+)*)\"");
+                    if (!m.Success) return null;
+                    // Контрольна сума інсталятора, яку рахує сам GitHub, — щоб перевірити завантажений файл.
+                    var n = Regex.Match(json, "\"name\"\\s*:\\s*\"Tykhyi-PK-setup\\.exe\"");
+                    var d = n.Success ? Regex.Match(json.Substring(n.Index, Math.Min(6000, json.Length - n.Index)), "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"") : Match.Empty;
+                    Settings.Set("UpdateDigest", d.Success ? m.Groups[1].Value + ":" + d.Groups[1].Value.ToLowerInvariant() : "");
+                    return m.Groups[1].Value;
                 }
             }
             catch { return null; }
@@ -96,6 +111,55 @@ namespace TyhyiPK
             Settings.Set("UpdateLast", DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture));
             Settings.Set("UpdateLatest", v);
             return v;
+        }
+    
+        static string UpdDir { get { return Path.Combine(Path.GetTempPath(), "TyhyiPK-update"); } }
+
+        // Завантажити інсталятор версії v і перевірити: SHA-256 збігається з GitHub, усередині та сама версія.
+        // Повертає шлях до перевіреного файлу або null.
+        public static string DownloadVerified(string v, out string error)
+        {
+            error = null;
+            string dg = Settings.Get("UpdateDigest", "");
+            string want = dg.StartsWith(v + ":") ? dg.Substring(v.Length + 1) : "";
+            if (want.Length != 64) { error = "GitHub не дав контрольну суму файлу"; return null; }
+            string dir = Path.Combine(UpdDir, v), file = Path.Combine(dir, "Tykhyi-PK-setup.exe");
+            try
+            {
+                if (File.Exists(file) && Sha256(file) == want) return file;
+                Directory.CreateDirectory(dir);
+                string part = file + ".part";
+                try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
+                var req = (HttpWebRequest)WebRequest.Create("https://github.com/" + Repo + "/releases/download/v" + v + "/Tykhyi-PK-setup.exe");
+                req.UserAgent = "TyhyiPK/" + AppVersion.Text;
+                req.Timeout = 30000;
+                req.ReadWriteTimeout = 60000;
+                using (var resp = req.GetResponse())
+                using (var src = resp.GetResponseStream())
+                using (var dst = File.Create(part))
+                    src.CopyTo(dst);
+                if (Sha256(part) != want) { File.Delete(part); error = "контрольна сума не збіглася"; return null; }
+                string inner = null;
+                try { inner = AssemblyName.GetAssemblyName(part).Version.ToString(); } catch { }
+                if (inner == null || Newer(inner, v) || Newer(v, inner)) { File.Delete(part); error = "у файлі не та версія"; return null; }
+                if (File.Exists(file)) File.Delete(file);
+                File.Move(part, file);
+                return file;
+            }
+            catch (Exception ex) { error = ex.Message; return null; }
+        }
+
+        static string Sha256(string path)
+        {
+            using (var sha = SHA256.Create())
+            using (var f = File.OpenRead(path))
+                return BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+        }
+
+        // Прибрати завантажені інсталятори старих версій.
+        public static void CleanDownloads()
+        {
+            try { if (Directory.Exists(UpdDir)) Directory.Delete(UpdDir, true); } catch { }
         }
     }
 }

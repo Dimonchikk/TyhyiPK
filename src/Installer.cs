@@ -23,6 +23,14 @@ namespace TyhyiPK
 
         static void Fail(string text)
         {
+            if (Has("/silent"))
+            {
+                // Тихе оновлення не вдалося — запускаємо стару версію знову, щоб програма не зникла.
+                Settings.Set("UpdateError", text);
+                string old = Path.Combine(Dir, "TyhyiPK.exe");
+                try { if (File.Exists(old)) Process.Start(new ProcessStartInfo(old, "/tray") { UseShellExecute = true, WorkingDirectory = Dir }); } catch { }
+                return;
+            }
             MessageBox.Show(text, "Встановлення «Тихого ПК»", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
@@ -90,13 +98,36 @@ namespace TyhyiPK
             }
         }
 
+        // Ключ /silent — тихе самооновлення з програми: без запитань, нова версія запускається сама.
+        static bool Has(string key)
+        {
+            foreach (string a in Environment.GetCommandLineArgs()) if (a.Equals(key, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        // Дати старій версії закритися самій (вона встигне зберегти дані), лише потім закривати примусово.
+        static void WaitOthers(int ms)
+        {
+            int self = Process.GetCurrentProcess().Id;
+            var until = DateTime.UtcNow.AddMilliseconds(ms);
+            while (DateTime.UtcNow < until)
+            {
+                bool any = false;
+                foreach (var p in Process.GetProcessesByName("TyhyiPK")) using (p) if (p.Id != self) any = true;
+                if (!any) return;
+                Thread.Sleep(300);
+            }
+        }
+
         public static void Install()
         {
+            bool silent = Has("/silent");
             string me = Application.ExecutablePath;
             string src = Path.GetDirectoryName(me);
             string exe = Path.Combine(Dir, "TyhyiPK.exe");
             bool update = File.Exists(exe);
-            if (MessageBox.Show(update
+            if (silent) WaitOthers(15000);
+            else if (MessageBox.Show(update
                     ? "Оновити «Тихий ПК» до версії " + Version + "?\n\nПрограма закриється й запуститься знову. Налаштування й історія збережуться."
                     : "Встановити «Тихий ПК» " + Version + "?\n\nПрограма встановиться в " + Dir + ", з'являться ярлики на Робочому столі й у меню «Пуск».",
                     "Встановлення «Тихого ПК»", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
@@ -134,7 +165,7 @@ namespace TyhyiPK
             catch { }
 
             // Драйвер PawnIO не входить в інсталятор — його ставлять з офіційного сайту, за бажанням.
-            if (!update && !Lhm.PawnIoInstalled() &&
+            if (!silent && !update && !Lhm.PawnIoInstalled() &&
                 MessageBox.Show("«Тихий ПК» встановлено.\n\nЩоб бачити температуру, споживання й оберти кулера процесора, потрібен безкоштовний драйвер датчиків PawnIO з цифровим підписом. " +
                     "Відкрити його офіційну сторінку pawnio.eu?\n\nЦе можна зробити й пізніше: «Датчики» → «як увімкнути?».",
                     "Встановлення «Тихого ПК»", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
@@ -142,7 +173,7 @@ namespace TyhyiPK
                 try { Process.Start(new ProcessStartInfo("https://pawnio.eu/") { UseShellExecute = true }); } catch { }
             }
 
-            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Dir }); } catch { }
+            try { Process.Start(new ProcessStartInfo(exe, silent && Has("/tray") ? "/tray" : "") { UseShellExecute = true, WorkingDirectory = Dir }); } catch { }
         }
     }
 }

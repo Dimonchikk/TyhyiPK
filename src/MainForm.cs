@@ -314,6 +314,11 @@ namespace TyhyiPK
             tgUpdates = NewToggle(pageGeneral, gy + 14);
             gy += 56;
             pageGeneral.Lines.Add(Ui.R(40, gy, 520, 0));
+            RowLabel(pageGeneral, "Оновлювати самостійно", Ui.R(40, gy + 4, 420, 26));
+            Ui.MakeLabel(pageGeneral, "Сама завантажить і встановить нову версію, коли ПК без діла.", Ui.R(40, gy + 29, 460, 22), Ui.Small, Ui.CInk2, Ui.CCard);
+            tgAutoUpd = NewToggle(pageGeneral, gy + 14);
+            gy += 56;
+            pageGeneral.Lines.Add(Ui.R(40, gy, 520, 0));
             RowLabel(pageGeneral, "Підсумок тижня", Ui.R(40, gy + 4, 420, 26));
             Ui.MakeLabel(pageGeneral, "У неділю ввечері: години роботи, найвищі температури й вартість електрики.", Ui.R(40, gy + 29, 460, 22), Ui.Small, Ui.CInk2, Ui.CCard);
             tgWeekly = NewToggle(pageGeneral, gy + 14);
