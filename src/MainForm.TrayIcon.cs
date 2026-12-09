@@ -37,8 +37,8 @@ namespace TyhyiPK
 
         Label IconRow(string text, int y)
         {
-            // На 1 нижче за лінію-роздільник — щоб напис не перекривав її (інакше лінія видна лише праворуч).
-            var l = Ui.MakeLabel(pageIcon, text, Ui.R(40, y + 1, 260, 55), Ui.Body, Ui.CInk, Ui.CCard);
+            // Напис трохи нижчий за рядок — щоб на масштабі 125–150% не перекривав лінії-роздільники згори й знизу.
+            var l = Ui.MakeLabel(pageIcon, text, Ui.R(40, y + 4, 260, 48), Ui.Body, Ui.CInk, Ui.CCard);
             l.TextAlign = ContentAlignment.MiddleLeft;
             return l;
         }
