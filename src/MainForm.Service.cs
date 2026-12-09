@@ -101,18 +101,18 @@ namespace TyhyiPK
             Note(p, "Прибирає лише те, що безпечно видаляти: тимчасові файли, кеш і непотрібні звіти. Особисті файли, паролі, історія й вкладки браузера не зачіпаються.",
                 Ui.R(28, 152, 544, 40));
             p.SetCaption("csafe", Ui.R(40, 198, 520, 18), "Безпечно|можна чистити хоч щодня");
-            lstClean = SecList(p, Ui.R(24, 218, 552, 514), "Рахую, скільки можна звільнити…");
+            lstClean = SecList(p, Ui.R(24, 218, 552, 698), "Рахую, скільки можна звільнити…");
             lstClean.CheckChanged += (s, e) => UpdateCleanTotal();
-            p.SetCaption("cbig", Ui.R(40, 744, 520, 18), "Велике|з попередженням — перед очищенням спитаю");
-            lstCleanBig = SecList(p, Ui.R(24, 764, 552, 146), "Рахую…");
+            p.SetCaption("cbig", Ui.R(40, 928, 520, 18), "Велике|з попередженням — перед очищенням спитаю");
+            lstCleanBig = SecList(p, Ui.R(24, 948, 552, 284), "Рахую…");
             lstCleanBig.CheckChanged += (s, e) => UpdateCleanTotal();
-            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 920, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
-            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 950, 190, 36), (s, e) => CleanNow(), true);
-            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 950, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); }, false);
-            pgClean = AddStrip(p, Ui.R(24, 948, 552, 40));
-            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 996, 544, 40));
-            p.SetCaption("collama", Ui.R(40, 1048, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
-            lstOllama = SecList(p, Ui.R(24, 1068, 552, 146), "Шукаю моделі на всіх дисках…");
+            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 1242, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
+            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 1272, 190, 36), (s, e) => CleanNow(), true);
+            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 1272, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); }, false);
+            pgClean = AddStrip(p, Ui.R(24, 1270, 552, 40));
+            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 1318, 544, 40));
+            p.SetCaption("collama", Ui.R(40, 1370, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
+            lstOllama = SecList(p, Ui.R(24, 1390, 552, 146), "Шукаю моделі на всіх дисках…");
             lstOllama.EmptyGood = false;
             lstOllama.SelectionChanged += (s, e) => AskRemoveModel();
 

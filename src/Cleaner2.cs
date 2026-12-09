@@ -1,5 +1,6 @@
-﻿// Тихий ПК — додаткові пункти очищення: кеш шейдерів, мініатюр, програм, розробника, журнали Windows,
-// а також велике з попередженням: стара Windows, сховище компонентів і файл глибокого сну. Плюс моделі Ollama (файли моделей на дисках — AiModels.cs).
+﻿// Тихий ПК — додаткові пункти очищення: кеш шейдерів, мініатюр, програм, розробника, лаунчерів, журнали Windows,
+// залишки драйверів, дампи пам'яті, а також велике з попередженням: стара Windows, сховище компонентів, файл глибокого сну,
+// залишки оновлень, старі точки відновлення й старі інсталятори в «Завантаженнях». Плюс моделі Ollama (файли моделей на дисках — AiModels.cs).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,6 +18,8 @@ namespace TyhyiPK
         static bool Matches(FileInfo f, string pattern)
         {
             if (string.IsNullOrEmpty(pattern)) return true;
+            // Кілька масок через «|»: «*.exe|*.msi».
+            if (pattern.IndexOf('|') >= 0) return pattern.Split('|').Any(x => Matches(f, x));
             // Маска виду «префікс*.розширення».
             int star = pattern.IndexOf('*');
             string pre = star >= 0 ? pattern.Substring(0, star) : pattern, post = star >= 0 ? pattern.Substring(star + 1) : "";
@@ -35,7 +38,7 @@ namespace TyhyiPK
             var sh = new CleanTarget { Key = "shaders", Title = "Кеш шейдерів відеокарти", Sub = "DirectX, NVIDIA, AMD · гра може трохи підлагувати на старті" };
             sh.Dirs.AddRange(Existing(Path.Combine(Local, "D3DSCache"), Path.Combine(Local, "NVIDIA\\DXCache"), Path.Combine(Local, "NVIDIA\\GLCache"),
                 Path.Combine(LocalLow, "NVIDIA\\PerDriverVersion\\DXCache"), Path.Combine(Local, "AMD\\DxCache"), Path.Combine(Local, "AMD\\GLCache"),
-                Path.Combine(Local, "AMD\\DxcCache"), Path.Combine(pd, "NVIDIA Corporation\\NV_Cache")));
+                Path.Combine(Local, "AMD\\DxcCache"), Path.Combine(pd, "NVIDIA Corporation\\NV_Cache"), Path.Combine(SteamDir(), "steamapps\\shadercache")));
             list.Add(sh);
 
             list.Add(new CleanTarget { Key = "thumbs", Title = "Кеш мініатюр Провідника", Sub = "картинки-прев'ю файлів · Windows сама перебудує",
@@ -59,10 +62,52 @@ namespace TyhyiPK
             apps.Dirs = apps.Dirs.Where(Directory.Exists).ToList();
             list.Add(apps);
 
-            var dev = new CleanTarget { Key = "dev", Title = "Кеш розробника", Sub = "npm, pip, yarn, NuGet · завантажаться знову за потреби" };
+            var dev = new CleanTarget { Key = "dev", Title = "Кеш розробника", Sub = "npm, pip, yarn, pnpm, NuGet, Gradle, Maven, Cargo, Go · завантажаться знову" };
             dev.Dirs.AddRange(Existing(Path.Combine(Local, "npm-cache"), Path.Combine(Roaming, "npm-cache"), Path.Combine(Local, "pip\\cache"),
-                Path.Combine(Local, "Yarn\\Cache"), Path.Combine(Local, "NuGet\\v3-cache"), Path.Combine(Local, "NuGet\\Cache")));
+                Path.Combine(Local, "Yarn\\Cache"), Path.Combine(Local, "Yarn\\Berry\\cache"), Path.Combine(Local, "pnpm-cache"), Path.Combine(Local, "pnpm\\store"),
+                Path.Combine(Local, "NuGet\\v3-cache"), Path.Combine(Local, "NuGet\\Cache"), Path.Combine(home, ".gradle\\caches"),
+                Path.Combine(home, ".m2\\repository"), Path.Combine(home, ".cargo\\registry\\cache"), Path.Combine(Local, "go-build"),
+                Path.Combine(Local, "Composer"), Path.Combine(home, ".bun\\install\\cache")));
             list.Add(dev);
+
+            // Розпаковані інсталятори драйверів: драйвер уже встановлено, файли лишилися.
+            list.Add(new CleanTarget { Key = "drivers", Title = "Залишки інсталяторів драйверів", Sub = "AMD, NVIDIA · розпаковані файли, драйвер уже встановлено",
+                Dirs = Existing(Path.Combine(SysRoot, "AMD"), Path.Combine(SysRoot, "NVIDIA"), Path.Combine(pd, "NVIDIA Corporation\\Downloader")) });
+
+            // Дампи пам'яті після синіх екранів (вкладка «Збої» читає журнал, а не ці файли).
+            var dumps = new CleanTarget { Key = "dumps", Title = "Дампи пам'яті Windows", Sub = "знімки пам'яті після синіх екранів · можуть займати гігабайти",
+                Dirs = Existing(Path.Combine(win, "Minidump"), Path.Combine(win, "LiveKernelReports")) };
+            dumps.FilesToo.Add(Path.Combine(win, "MEMORY.DMP"));
+            list.Add(dumps);
+
+            // Лаунчери ігор: веб-кеш, журнали, звіти про збої. Ігри й збереження — в інших папках.
+            var gl = new CleanTarget { Key = "launchers", Title = "Кеш ігрових лаунчерів", Sub = "Steam, Epic, Battle.net, GOG, EA · ігри й збереження не зачіпаються" };
+            string steam = SteamDir();
+            gl.Dirs.AddRange(new[] { Path.Combine(steam, "appcache\\httpcache"), Path.Combine(steam, "depotcache"), Path.Combine(steam, "logs"), Path.Combine(steam, "dumps") });
+            string epic = Path.Combine(Local, "EpicGamesLauncher\\Saved");
+            try { if (Directory.Exists(epic)) gl.Dirs.AddRange(Directory.GetDirectories(epic, "webcache*")); } catch { }
+            gl.Dirs.Add(Path.Combine(epic, "Logs"));
+            gl.Dirs.AddRange(new[] { Path.Combine(Local, "Battle.net\\Cache"), Path.Combine(Local, "Battle.net\\BrowserCache"),
+                Path.Combine(pd, "GOG.com\\Galaxy\\webcache"), Path.Combine(Local, "Electronic Arts\\EA Desktop\\CEF\\BrowserCache") });
+            gl.Dirs = gl.Dirs.Where(Directory.Exists).ToList();
+            list.Add(gl);
+
+            // Інтернет-кеш Windows і тимчасові файли застосунків із Microsoft Store.
+            var wc = new CleanTarget { Key = "wincache", Title = "Кеш Windows і застосунків Store", Sub = "інтернет-кеш Windows, тимчасові файли застосунків", MinAgeHours = 24 };
+            wc.Dirs.Add(Path.Combine(Local, "Microsoft\\Windows\\INetCache"));
+            try
+            {
+                string pk = Path.Combine(Local, "Packages");
+                if (Directory.Exists(pk))
+                    foreach (string app in Directory.GetDirectories(pk))
+                    {
+                        wc.Dirs.Add(Path.Combine(app, "AC\\INetCache"));
+                        wc.Dirs.Add(Path.Combine(app, "AC\\Temp"));
+                    }
+            }
+            catch { }
+            wc.Dirs = wc.Dirs.Where(Directory.Exists).ToList();
+            list.Add(wc);
 
             // ── Велике, з попередженням ──
             string old = Path.Combine(SysRoot, "Windows.old");
@@ -88,6 +133,75 @@ namespace TyhyiPK
                 SizeOf = () => { try { var f = new FileInfo(hib); return f.Exists ? f.Length : 0; } catch { return 0; } },
                 Custom = () => FreedBy(() => RunHidden("powercfg.exe", "/h off", 60)),
             });
+
+            // Тимчасові папки встановлення великих оновлень Windows і «Помічника оновлення».
+            var up = Existing(Path.Combine(SysRoot, "$WINDOWS.~BT"), Path.Combine(SysRoot, "$Windows.~WS"), Path.Combine(SysRoot, "$GetCurrent"),
+                Path.Combine(SysRoot, "ESD\\Windows"), Path.Combine(SysRoot, "Windows10Upgrade"));
+            list.Add(new CleanTarget
+            {
+                Key = "upgrade", Big = true, Checked = false, Title = "Залишки встановлення оновлень Windows", Sub = "$WINDOWS.~BT, ESD, Windows10Upgrade · не чисти посеред оновлення",
+                Dirs = up,
+                Warn = "Видалю тимчасові папки встановлення великих оновлень Windows. Не роби цього, поки оновлення ще встановлюється або чекає перезавантаження.",
+                Custom = () => up.Sum(d => RemoveProtected(d)),
+            });
+
+            list.Add(new CleanTarget
+            {
+                Key = "restore", Big = true, Checked = false, Title = "Старі точки відновлення", Sub = "залишу лише найновішу · місце, яке займають усі",
+                Warn = "Усі точки відновлення, крім найновішої, буде видалено. Відкотити систему можна буде лише до останньої точки.",
+                SizeOf = ShadowBytes,
+                Custom = () => FreedBy(DeleteOldShadows),
+            });
+
+            // Старі інсталятори в «Завантаженнях»: лише .exe і .msi у самій папці, старші за місяць.
+            list.Add(new CleanTarget
+            {
+                Key = "downloads", Big = true, Checked = false, TopOnly = true, MinAgeHours = 24 * 30, Pattern = "*.exe|*.msi",
+                Title = "Старі інсталятори в «Завантаженнях»", Sub = ".exe і .msi, старші за місяць · підпапки не зачіпаю",
+                Dirs = Existing(Path.Combine(home, "Downloads")),
+                Warn = "Видалю назавжди (не в Кошик) файли .exe і .msi із «Завантажень», старші за місяць. Якщо серед них є потрібні — спершу перенеси їх в інше місце.",
+            });
+        }
+
+        static string SteamDir()
+        {
+            try
+            {
+                var v = Microsoft.Win32.Registry.GetValue("HKEY_CURRENT_USER\\Software\\Valve\\Steam", "SteamPath", null) as string;
+                if (!string.IsNullOrEmpty(v)) return Path.GetFullPath(v.Replace('/', '\\'));
+            }
+            catch { }
+            string pf = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            return Path.Combine(pf, "Steam");
+        }
+
+        // ── Точки відновлення (тіньові копії) через WMI ──
+        static long ShadowBytes()
+        {
+            long sum = 0;
+            try
+            {
+                using (var s = new System.Management.ManagementObjectSearcher("SELECT UsedSpace FROM Win32_ShadowStorage"))
+                    foreach (System.Management.ManagementObject o in s.Get())
+                        using (o) sum += Convert.ToInt64(o["UsedSpace"]);
+            }
+            catch { }
+            return sum;
+        }
+
+        static void DeleteOldShadows()
+        {
+            try
+            {
+                var all = new List<System.Management.ManagementObject>();
+                using (var s = new System.Management.ManagementObjectSearcher("SELECT ID, InstallDate FROM Win32_ShadowCopy"))
+                    foreach (System.Management.ManagementObject o in s.Get()) all.Add(o);
+                // Дата у форматі DMTF (ррррММддггххсс…) — сортується як рядок.
+                var old = all.OrderByDescending(o => Convert.ToString(o["InstallDate"])).Skip(1).ToList();
+                foreach (var o in old) { try { o.Delete(); } catch { } }
+                foreach (var o in all) o.Dispose();
+            }
+            catch { }
         }
 
         static long FreeBytes() { try { return new DriveInfo(SysRoot).AvailableFreeSpace; } catch { return 0; } }

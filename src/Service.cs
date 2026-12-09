@@ -29,6 +29,8 @@ namespace TyhyiPK
         public Func<long> Custom;     // своє очищення (команда Windows); повертає звільнені байти
         public bool UnknownSize;      // розмір наперед невідомий (WinSxS)
         public Func<long> SizeOf;     // свій спосіб порахувати розмір
+        public List<string> FilesToo = new List<string>();   // окремі файли (наприклад MEMORY.DMP)
+        public bool TopOnly;          // лише файли у самій папці, без підпапок («Завантаження»)
     }
 
     static partial class Cleaner
@@ -60,7 +62,8 @@ namespace TyhyiPK
             br.Dirs.AddRange(BrowserCaches());
             list.Add(br);
             list.Add(new CleanTarget { Key = "crash", Title = "Звіти про збої програм", Sub = "дампи пам'яті й звіти, які Windows вже не надсилає",
-                Dirs = { Path.Combine(Local, "CrashDumps"), Path.Combine(pd, "Microsoft\\Windows\\WER\\ReportArchive"), Path.Combine(pd, "Microsoft\\Windows\\WER\\ReportQueue") } });
+                Dirs = { Path.Combine(Local, "CrashDumps"), Path.Combine(pd, "Microsoft\\Windows\\WER\\ReportArchive"), Path.Combine(pd, "Microsoft\\Windows\\WER\\ReportQueue"),
+                         Path.Combine(Local, "Microsoft\\Windows\\WER\\ReportArchive"), Path.Combine(Local, "Microsoft\\Windows\\WER\\ReportQueue") } });
             list.Add(new CleanTarget { Key = "recycle", Title = "Кошик", Sub = "файли, які ти вже видалив", Recycle = true });
             AddMore(list);
             return list;
@@ -135,12 +138,32 @@ namespace TyhyiPK
                 if (QueryRecycle(out size, out items)) { t.Bytes = size; t.Files = (int)Math.Min(int.MaxValue, items); }
                 return;
             }
+            foreach (var f in AllFiles(t))
+            {
+                if (!OldEnough(f, t.MinAgeHours) || !Matches(f, t.Pattern)) continue;
+                try { t.Bytes += f.Length; t.Files++; } catch { }
+            }
+        }
+
+        // Усі файли пункту: вміст папок (або лише верхній рівень) і окремі файли.
+        static IEnumerable<FileInfo> AllFiles(CleanTarget t)
+        {
             foreach (string d in t.Dirs)
-                foreach (var f in Files(d))
+            {
+                if (t.TopOnly)
                 {
-                    if (!OldEnough(f, t.MinAgeHours) || !Matches(f, t.Pattern)) continue;
-                    try { t.Bytes += f.Length; t.Files++; } catch { }
+                    FileInfo[] top = new FileInfo[0];
+                    try { if (Directory.Exists(d)) top = new DirectoryInfo(d).GetFiles(); } catch { }
+                    foreach (var f in top) if ((f.Attributes & FileAttributes.ReparsePoint) == 0) yield return f;
                 }
+                else foreach (var f in Files(d)) yield return f;
+            }
+            foreach (string fp in t.FilesToo)
+            {
+                FileInfo f = null;
+                try { f = new FileInfo(fp); if (!f.Exists) f = null; } catch { }
+                if (f != null) yield return f;
+            }
         }
 
         // Повертає, скільки байтів звільнено.
@@ -157,22 +180,19 @@ namespace TyhyiPK
             }
             if (t.Custom != null) return t.Custom();
             long freed = 0;
-            foreach (string d in t.Dirs)
+            foreach (var f in AllFiles(t).ToList())
             {
-                foreach (var f in Files(d).ToList())
+                if (!OldEnough(f, t.MinAgeHours) || !Matches(f, t.Pattern)) continue;
+                try
                 {
-                    if (!OldEnough(f, t.MinAgeHours) || !Matches(f, t.Pattern)) continue;
-                    try
-                    {
-                        long len = f.Length;
-                        if ((f.Attributes & FileAttributes.ReadOnly) != 0) f.Attributes = FileAttributes.Normal;
-                        f.Delete();
-                        freed += len;
-                    }
-                    catch { }   // файл зайнятий програмою — пропускаємо
+                    long len = f.Length;
+                    if ((f.Attributes & FileAttributes.ReadOnly) != 0) f.Attributes = FileAttributes.Normal;
+                    f.Delete();
+                    freed += len;
                 }
-                RemoveEmptyDirs(d, true);
+                catch { }   // файл зайнятий програмою — пропускаємо
             }
+            if (!t.TopOnly) foreach (string d in t.Dirs) RemoveEmptyDirs(d, true);
             return freed;
         }
 
