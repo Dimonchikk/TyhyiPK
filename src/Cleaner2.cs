@@ -1,6 +1,6 @@
 ﻿// Тихий ПК — додаткові пункти очищення: кеш шейдерів, мініатюр, програм, розробника, лаунчерів, журнали Windows,
 // залишки драйверів, дампи пам'яті, а також велике з попередженням: стара Windows, сховище компонентів, файл глибокого сну,
-// залишки оновлень, старі точки відновлення й старі інсталятори в «Завантаженнях». Плюс моделі Ollama (файли моделей на дисках — AiModels.cs).
+// залишки оновлень і старі інсталятори в «Завантаженнях». Плюс моделі Ollama (файли моделей на дисках — AiModels.cs).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -163,14 +163,6 @@ namespace TyhyiPK
                 Custom = () => up.Sum(d => RemoveProtected(d)),
             });
 
-            list.Add(new CleanTarget
-            {
-                Key = "restore", Big = true, Checked = false, Title = "Старі точки відновлення", Sub = "залишу лише найновішу · місце, яке займають усі",
-                Warn = "Усі точки відновлення, крім найновішої, буде видалено. Відкотити систему можна буде лише до останньої точки.",
-                SizeOf = ShadowBytes,
-                Custom = () => FreedBy(DeleteOldShadows),
-            });
-
             // Кеш інсталятора Visual Studio: копії пакетів для «Виправити». Visual Studio завантажить їх знову, якщо знадобляться.
             list.Add(new CleanTarget
             {
@@ -262,35 +254,6 @@ namespace TyhyiPK
             catch { }
             string pf = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             return Path.Combine(pf, "Steam");
-        }
-
-        // ── Точки відновлення (тіньові копії) через WMI ──
-        static long ShadowBytes()
-        {
-            long sum = 0;
-            try
-            {
-                using (var s = new System.Management.ManagementObjectSearcher("SELECT UsedSpace FROM Win32_ShadowStorage"))
-                    foreach (System.Management.ManagementObject o in s.Get())
-                        using (o) sum += Convert.ToInt64(o["UsedSpace"]);
-            }
-            catch { }
-            return sum;
-        }
-
-        static void DeleteOldShadows()
-        {
-            try
-            {
-                var all = new List<System.Management.ManagementObject>();
-                using (var s = new System.Management.ManagementObjectSearcher("SELECT ID, InstallDate FROM Win32_ShadowCopy"))
-                    foreach (System.Management.ManagementObject o in s.Get()) all.Add(o);
-                // Дата у форматі DMTF (ррррММддггххсс…) — сортується як рядок.
-                var old = all.OrderByDescending(o => Convert.ToString(o["InstallDate"])).Skip(1).ToList();
-                foreach (var o in old) { try { o.Delete(); } catch { } }
-                foreach (var o in all) o.Dispose();
-            }
-            catch { }
         }
 
         static long FreeBytes() { try { return new DriveInfo(SysRoot).AvailableFreeSpace; } catch { return 0; } }

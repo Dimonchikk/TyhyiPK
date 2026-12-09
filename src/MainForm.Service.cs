@@ -105,19 +105,19 @@ namespace TyhyiPK
             lstClean = SecList(p, Ui.R(24, 218, 552, 744), "Рахую, скільки можна звільнити…");
             lstClean.CheckChanged += (s, e) => UpdateCleanTotal();
             p.SetCaption("cbig", Ui.R(40, 974, 520, 18), "Велике|з попередженням — перед очищенням спитаю");
-            lstCleanBig = SecList(p, Ui.R(24, 994, 552, 422), "Рахую…");
+            lstCleanBig = SecList(p, Ui.R(24, 994, 552, 376), "Рахую…");
             lstCleanBig.CheckChanged += (s, e) => UpdateCleanTotal();
-            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 1426, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
-            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 1456, 190, 36), (s, e) => CleanNow(), true);
-            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 1456, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); ShowBigDirs(true); }, false);
-            pgClean = AddStrip(p, Ui.R(24, 1454, 552, 40));
-            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 1502, 544, 40));
-            p.SetCaption("collama", Ui.R(40, 1554, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
-            lstOllama = SecList(p, Ui.R(24, 1574, 552, 146), "Шукаю моделі на всіх дисках…");
+            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 1380, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
+            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 1410, 190, 36), (s, e) => CleanNow(), true);
+            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 1410, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); ShowBigDirs(true); }, false);
+            pgClean = AddStrip(p, Ui.R(24, 1408, 552, 40));
+            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 1456, 544, 40));
+            p.SetCaption("collama", Ui.R(40, 1508, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
+            lstOllama = SecList(p, Ui.R(24, 1528, 552, 146), "Шукаю моделі на всіх дисках…");
             lstOllama.EmptyGood = false;
             lstOllama.SelectionChanged += (s, e) => AskRemoveModel();
-            p.SetCaption("cdirs", Ui.R(40, 1732, 520, 18), "Найбільші папки даних програм|натисни, щоб відкрити й вирішити самому");
-            lstBigDirs = SecList(p, Ui.R(24, 1752, 552, 376), "Рахую, що займає місце…");
+            p.SetCaption("cdirs", Ui.R(40, 1686, 520, 18), "Найбільші папки даних програм|натисни, щоб відкрити й вирішити самому");
+            lstBigDirs = SecList(p, Ui.R(24, 1706, 552, 376), "Рахую, що займає місце…");
             lstBigDirs.EmptyGood = false;
             lstBigDirs.SelectionChanged += (s, e) =>
             {
