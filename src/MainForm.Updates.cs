@@ -1,6 +1,7 @@
 ﻿// Тихий ПК — оновлення й підсумок тижня.
 // • Щогодини питає GitHub про нову версію. Якщо ввімкнено «Оновлювати самостійно» — завантажує інсталятор,
-//   перевіряє SHA-256 і ставить нову версію, коли ПК кілька хвилин ніхто не чіпає й не запущено гру.
+//   перевіряє SHA-256 і ставить нову версію: одразу, якщо програма щойно запустилася (після ввімкнення ПК),
+//   а далі — коли ПК кілька хвилин ніхто не чіпає й не запущено гру.
 //   Інакше — сповіщення, а синя кнопка внизу бокового меню стає «Оновити до …».
 // • У неділю ввечері (або при першому запуску після неї) — сповіщення з підсумком тижня.
 using System;
@@ -17,6 +18,7 @@ namespace TyhyiPK
         Toggle tgUpdates, tgWeekly, tgAutoUpd;
         string updReady;                 // перевірений інсталятор нової версії, чекає на зручний момент
         volatile bool updDownloading;
+        readonly DateTime updStarted = DateTime.UtcNow;   // коли запустилася програма
         System.Windows.Forms.Timer updTimer;
         Action balloonAction;
         DateTime balloonAt;
@@ -143,7 +145,8 @@ namespace TyhyiPK
                     BeginInvoke(new MethodInvoker(() =>
                     {
                         updDownloading = false;
-                        if (file != null) { updReady = file; TryInstallReady(now); return; }
+                        // Щойно після запуску (наприклад, після перезавантаження Windows) — ставимо одразу, не чекаючи простою.
+                        if (file != null) { updReady = file; TryInstallReady(now || DateTime.UtcNow - updStarted < TimeSpan.FromMinutes(10)); return; }
                         if (now)
                         {
                             nav.VersionNote = null;
