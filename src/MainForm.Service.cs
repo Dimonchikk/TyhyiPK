@@ -20,7 +20,7 @@ namespace TyhyiPK
         HeroCard heroCrash;
 
         // Очищення
-        InfoList lstClean, lstCleanBig, lstOllama;
+        InfoList lstClean, lstCleanBig, lstOllama, lstBigDirs;
         DiskBar diskBar;
         bool storageBusy;
         DateTime storageAt = DateTime.MinValue;
@@ -101,20 +101,30 @@ namespace TyhyiPK
             Note(p, "Прибирає лише те, що безпечно видаляти: тимчасові файли, кеш і непотрібні звіти. Особисті файли, паролі, історія й вкладки браузера не зачіпаються.",
                 Ui.R(28, 152, 544, 40));
             p.SetCaption("csafe", Ui.R(40, 198, 520, 18), "Безпечно|можна чистити хоч щодня");
-            lstClean = SecList(p, Ui.R(24, 218, 552, 698), "Рахую, скільки можна звільнити…");
+            lstClean = SecList(p, Ui.R(24, 218, 552, 744), "Рахую, скільки можна звільнити…");
             lstClean.CheckChanged += (s, e) => UpdateCleanTotal();
-            p.SetCaption("cbig", Ui.R(40, 928, 520, 18), "Велике|з попередженням — перед очищенням спитаю");
-            lstCleanBig = SecList(p, Ui.R(24, 948, 552, 284), "Рахую…");
+            p.SetCaption("cbig", Ui.R(40, 974, 520, 18), "Велике|з попередженням — перед очищенням спитаю");
+            lstCleanBig = SecList(p, Ui.R(24, 994, 552, 422), "Рахую…");
             lstCleanBig.CheckChanged += (s, e) => UpdateCleanTotal();
-            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 1242, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
-            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 1272, 190, 36), (s, e) => CleanNow(), true);
-            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 1272, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); }, false);
-            pgClean = AddStrip(p, Ui.R(24, 1270, 552, 40));
-            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 1318, 544, 40));
-            p.SetCaption("collama", Ui.R(40, 1370, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
-            lstOllama = SecList(p, Ui.R(24, 1390, 552, 146), "Шукаю моделі на всіх дисках…");
+            lblCleanTotal = Ui.MakeLabel(p, "", Ui.R(28, 1426, 544, 24), Ui.BodySemi, Ui.CInk, Ui.CBg);
+            btnClean = SecBtn(p, "Очистити вибране", Ui.R(24, 1456, 190, 36), (s, e) => CleanNow(), true);
+            btnCleanRecount = SecBtn(p, "Порахувати ще раз", Ui.R(222, 1456, 180, 36), (s, e) => { MeasureClean(); MeasureStorage(true); ShowModels(true); ShowBigDirs(true); }, false);
+            pgClean = AddStrip(p, Ui.R(24, 1454, 552, 40));
+            lblCleanResult = Note(p, "Порада: закрий браузери перед очищенням — тоді звільниться більше.", Ui.R(28, 1502, 544, 40));
+            p.SetCaption("collama", Ui.R(40, 1554, 520, 18), "ШІ-моделі на дисках|Ollama, llama.cpp, LM Studio · натисни, щоб видалити");
+            lstOllama = SecList(p, Ui.R(24, 1574, 552, 146), "Шукаю моделі на всіх дисках…");
             lstOllama.EmptyGood = false;
             lstOllama.SelectionChanged += (s, e) => AskRemoveModel();
+            p.SetCaption("cdirs", Ui.R(40, 1732, 520, 18), "Найбільші папки даних програм|натисни, щоб відкрити й вирішити самому");
+            lstBigDirs = SecList(p, Ui.R(24, 1752, 552, 376), "Рахую, що займає місце…");
+            lstBigDirs.EmptyGood = false;
+            lstBigDirs.SelectionChanged += (s, e) =>
+            {
+                var it = lstBigDirs.SelectedItem;
+                lstBigDirs.Selected = -1;
+                var d = it == null ? null : it.Tag as Cleaner.BigDir;
+                if (d != null) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + d.Path + "\""); } catch { }
+            };
 
             // ── Інтернет ──
             p = svcPages[4];
@@ -252,7 +262,7 @@ namespace TyhyiPK
             svcTabs.Selected = i;
             if (i == 0 || i == 2) OnProtectShown();
             if (i == 3 && !cleanBusy && (DateTime.UtcNow - cleanMeasured).TotalMinutes > 2) MeasureClean();
-            if (i == 3) MeasureStorage(false);
+            if (i == 3) { MeasureStorage(false); ShowBigDirs(false); }
             if (i == 6 && (DateTime.UtcNow - crashLoaded).TotalMinutes > 2) LoadCrashes(false);
         }
 
@@ -343,6 +353,34 @@ namespace TyhyiPK
                         IconKey = "ai",
                         Dot = m.Running ? Ui.Green : Modes.Get("ai").Color,
                         Tag = m,
+                    }).ToList());
+                });
+            });
+        }
+
+        bool dirsBusy;
+        DateTime dirsAt = DateTime.MinValue;
+        void ShowBigDirs(bool force)
+        {
+            if (dirsBusy || (!force && (DateTime.UtcNow - dirsAt).TotalMinutes < 10)) return;
+            dirsBusy = true;
+            RunBg(() =>
+            {
+                List<Cleaner.BigDir> dirs = null;
+                try { dirs = Cleaner.BigFolders(); } catch { }
+                if (dirs == null) dirs = new List<Cleaner.BigDir>();
+                Ui_(() =>
+                {
+                    dirsBusy = false;
+                    dirsAt = DateTime.UtcNow;
+                    lstBigDirs.EmptyText = "Великих папок даних програм не знайдено.";
+                    lstBigDirs.SetItems(dirs.Select(d => new InfoItem
+                    {
+                        Title = d.Name,
+                        Sub = ShortPath(d.Path),
+                        Right = Cleaner.Size(d.Bytes),
+                        RightColor = d.Bytes >= (5L << 30) ? Ui.Orange : (Color?)null,
+                        Tag = d,
                     }).ToList());
                 });
             });

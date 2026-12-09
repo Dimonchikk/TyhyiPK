@@ -55,7 +55,7 @@ namespace TyhyiPK
             string pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             var list = new List<CleanTarget>();
             list.Add(new CleanTarget { Key = "temp", Title = "Тимчасові файли", Sub = "залишки інсталяторів і програм (старші за добу)", MinAgeHours = 24,
-                Dirs = { Path.GetTempPath(), Path.Combine(win, "Temp") } });
+                Dirs = { Path.GetTempPath(), Path.Combine(win, "Temp"), Path.Combine(win, "SystemTemp") } });
             list.Add(new CleanTarget { Key = "updates", Title = "Завантажені оновлення Windows", Sub = "файли вже встановлених оновлень", MinAgeHours = 72,
                 Dirs = { Path.Combine(win, "SoftwareDistribution\\Download") } });
             var br = new CleanTarget { Key = "browsers", Title = "Кеш браузерів", Sub = "Chrome, Edge, Opera, Firefox · паролі й історія не зачіпаються" };
@@ -76,7 +76,7 @@ namespace TyhyiPK
             {
                 "Google\\Chrome\\User Data", "Microsoft\\Edge\\User Data", "BraveSoftware\\Brave-Browser\\User Data", "Vivaldi\\User Data", "Yandex\\YandexBrowser\\User Data",
             };
-            string[] cacheNames = { "Cache", "Code Cache", "GPUCache" };
+            string[] cacheNames = { "Cache", "Code Cache", "GPUCache", "Service Worker\\CacheStorage", "Service Worker\\ScriptCache" };
             foreach (string c in chromium)
             {
                 string ud = Path.Combine(Local, c);

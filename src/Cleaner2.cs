@@ -59,15 +59,25 @@ namespace TyhyiPK
             apps.Dirs.Add(Path.Combine(Roaming, "Telegram Desktop\\tdata\\user_data\\media_cache"));
             apps.Dirs.Add(Path.Combine(Local, "Spotify\\Data"));
             apps.Dirs.Add(Path.Combine(Local, "Steam\\htmlcache"));
+            // Spotify з Microsoft Store тримає кеш пісень у папці пакета.
+            try
+            {
+                string pk = Path.Combine(Local, "Packages");
+                if (Directory.Exists(pk))
+                    foreach (string sp in Directory.GetDirectories(pk, "SpotifyAB.SpotifyMusic_*"))
+                        apps.Dirs.Add(Path.Combine(sp, "LocalCache\\Spotify\\Data"));
+            }
+            catch { }
             apps.Dirs = apps.Dirs.Where(Directory.Exists).ToList();
             list.Add(apps);
 
-            var dev = new CleanTarget { Key = "dev", Title = "Кеш розробника", Sub = "npm, pip, yarn, pnpm, NuGet, Gradle, Maven, Cargo, Go · завантажаться знову" };
+            var dev = new CleanTarget { Key = "dev", Title = "Кеш розробника", Sub = "npm, pip, NuGet, Gradle, Maven, Cargo, Go, Unreal, Unity · завантажаться знову" };
             dev.Dirs.AddRange(Existing(Path.Combine(Local, "npm-cache"), Path.Combine(Roaming, "npm-cache"), Path.Combine(Local, "pip\\cache"),
                 Path.Combine(Local, "Yarn\\Cache"), Path.Combine(Local, "Yarn\\Berry\\cache"), Path.Combine(Local, "pnpm-cache"), Path.Combine(Local, "pnpm\\store"),
                 Path.Combine(Local, "NuGet\\v3-cache"), Path.Combine(Local, "NuGet\\Cache"), Path.Combine(home, ".gradle\\caches"),
                 Path.Combine(home, ".m2\\repository"), Path.Combine(home, ".cargo\\registry\\cache"), Path.Combine(Local, "go-build"),
-                Path.Combine(Local, "Composer"), Path.Combine(home, ".bun\\install\\cache")));
+                Path.Combine(Local, "Composer"), Path.Combine(home, ".bun\\install\\cache"), Path.Combine(home, ".nuget\\packages"),
+                Path.Combine(Local, "UnrealEngine\\Common\\DerivedDataCache"), Path.Combine(Local, "Unity\\cache")));
             list.Add(dev);
 
             // Розпаковані інсталятори драйверів: драйвер уже встановлено, файли лишилися.
@@ -88,9 +98,17 @@ namespace TyhyiPK
             try { if (Directory.Exists(epic)) gl.Dirs.AddRange(Directory.GetDirectories(epic, "webcache*")); } catch { }
             gl.Dirs.Add(Path.Combine(epic, "Logs"));
             gl.Dirs.AddRange(new[] { Path.Combine(Local, "Battle.net\\Cache"), Path.Combine(Local, "Battle.net\\BrowserCache"),
-                Path.Combine(pd, "GOG.com\\Galaxy\\webcache"), Path.Combine(Local, "Electronic Arts\\EA Desktop\\CEF\\BrowserCache") });
+                Path.Combine(pd, "GOG.com\\Galaxy\\webcache"), Path.Combine(pd, "Epic\\EpicGamesLauncher\\VaultCache"),
+                Path.Combine(pd, "Battle.net\\Agent\\data\\cache"), Path.Combine(Local, "Electronic Arts\\EA Desktop\\CEF\\BrowserCache") });
             gl.Dirs = gl.Dirs.Where(Directory.Exists).ToList();
             list.Add(gl);
+
+            // Кеш відеоредакторів: перераховується сам, коли знову відкриєш проєкт.
+            var media = new CleanTarget { Key = "media", Title = "Кеш відеоредакторів", Sub = "Premiere, After Effects, CapCut · проєкти й відео не зачіпаються" };
+            media.Dirs.AddRange(Existing(Path.Combine(Roaming, "Adobe\\Common\\Media Cache Files"), Path.Combine(Roaming, "Adobe\\Common\\Media Cache"),
+                Path.Combine(Roaming, "Adobe\\Common\\Peak Files"), Path.Combine(Local, "Adobe\\Common\\Media Cache Files"),
+                Path.Combine(Local, "CapCut\\User Data\\Cache"), Path.Combine(Local, "JianyingPro\\User Data\\Cache")));
+            list.Add(media);
 
             // Інтернет-кеш Windows і тимчасові файли застосунків із Microsoft Store.
             var wc = new CleanTarget { Key = "wincache", Title = "Кеш Windows і застосунків Store", Sub = "інтернет-кеш Windows, тимчасові файли застосунків", MinAgeHours = 24 };
@@ -153,6 +171,29 @@ namespace TyhyiPK
                 Custom = () => FreedBy(DeleteOldShadows),
             });
 
+            // Кеш інсталятора Visual Studio: копії пакетів для «Виправити». Visual Studio завантажить їх знову, якщо знадобляться.
+            list.Add(new CleanTarget
+            {
+                Key = "vspkg", Big = true, Checked = false, Title = "Кеш інсталятора Visual Studio", Sub = "копії пакетів VS · завантажаться знову, якщо треба",
+                Dirs = Existing(Path.Combine(pd, "Microsoft\\VisualStudio\\Packages")),
+                Warn = "Видалю копії пакетів Visual Studio. Сама Visual Studio працюватиме, а для «Змінити» чи «Виправити» інсталятор завантажить потрібне з інтернету.",
+            });
+            // Базові копії оновлень програм (Office тощо). Windows дістане їх з інсталятора, якщо знадобиться.
+            list.Add(new CleanTarget
+            {
+                Key = "patchcache", Big = true, Checked = false, Title = "Кеш виправлень Windows Installer", Sub = "$PatchCache$ · копії файлів для видалення оновлень програм",
+                Dirs = Existing(Path.Combine(win, "Installer\\$PatchCache$")),
+                Warn = "Видалю резервні копії з $PatchCache$. Програми працюватимуть, але під час видалення їх оновлень Windows може попросити оригінальний інсталятор.",
+            });
+            // Зарезервоване сховище: Windows тримає ~7 ГБ під оновлення.
+            list.Add(new CleanTarget
+            {
+                Key = "reserved", Big = true, Checked = false, UnknownSize = true, Title = "Зарезервоване сховище Windows", Sub = "місце, яке Windows тримає під оновлення · зазвичай ~7 ГБ",
+                Warn = "Windows перестане тримати запас місця під оновлення. Якщо диск буде майже повний, велике оновлення може не встановитися. Повернути: DISM /Online /Set-ReservedStorageState /State:Enabled.",
+                SizeOf = () => 0,
+                Custom = () => FreedBy(() => RunHidden("dism.exe", "/Online /Set-ReservedStorageState /State:Disabled", 300)),
+            });
+
             // Старі інсталятори в «Завантаженнях»: лише .exe і .msi у самій папці, старші за місяць.
             list.Add(new CleanTarget
             {
@@ -161,6 +202,54 @@ namespace TyhyiPK
                 Dirs = Existing(Path.Combine(home, "Downloads")),
                 Warn = "Видалю назавжди (не в Кошик) файли .exe і .msi із «Завантажень», старші за місяць. Якщо серед них є потрібні — спершу перенеси їх в інше місце.",
             });
+        }
+
+        // ── Найбільші папки даних програм (AppData, ProgramData, .cache): лише показати, видаляє користувач сам ──
+        public class BigDir { public string Name, Path; public long Bytes; }
+        static readonly string[] Containers = { "Microsoft", "Packages", "Google", "Mozilla", "Adobe", "JetBrains", "Apple", "Apple Computer", "NVIDIA Corporation", "Epic", "Programs" };
+
+        public static List<BigDir> BigFolders()
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            var roots = new[] { new[] { Local, "Local" }, new[] { Roaming, "Roaming" }, new[] { LocalLow, "LocalLow" },
+                new[] { pd, "ProgramData" }, new[] { Path.Combine(home, ".cache"), ".cache" } };
+            var res = new List<BigDir>();
+            foreach (var r in roots)
+            {
+                if (!Directory.Exists(r[0])) continue;
+                string[] subs;
+                try { subs = Directory.GetDirectories(r[0]); } catch { continue; }
+                foreach (string d in subs)
+                {
+                    string name = Path.GetFileName(d);
+                    if (name.Equals("Temp", StringComparison.OrdinalIgnoreCase)) continue;   // це вже «Тимчасові файли»
+                    // Папки-«контейнери» (Microsoft, Packages…) розкладаємо на рівень глибше, щоб було видно конкретну програму.
+                    if (Containers.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    {
+                        string[] inner;
+                        try { inner = Directory.GetDirectories(d); } catch { continue; }
+                        foreach (string i in inner) Add(res, i, r[1] + "\\" + name + "\\" + Pretty(Path.GetFileName(i)));
+                    }
+                    else Add(res, d, r[1] + "\\" + name);
+                }
+            }
+            return res.Where(b => b.Bytes >= (200L << 20)).OrderByDescending(b => b.Bytes).Take(8).ToList();
+        }
+
+        static void Add(List<BigDir> res, string dir, string name)
+        {
+            try { if ((new DirectoryInfo(dir).Attributes & FileAttributes.ReparsePoint) != 0) return; } catch { return; }
+            long sum = 0;
+            foreach (var f in Files(dir)) { try { sum += f.Length; } catch { } }
+            res.Add(new BigDir { Name = name, Path = dir, Bytes = sum });
+        }
+
+        // «Microsoft.WindowsTerminal_8wekyb3d8bbwe» → «Microsoft.WindowsTerminal».
+        static string Pretty(string n)
+        {
+            int u = n.LastIndexOf('_');
+            return u > 0 && n.Length - u == 14 ? n.Substring(0, u) : n;
         }
 
         static string SteamDir()
