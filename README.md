@@ -4,21 +4,23 @@
 
 # Тихий ПК
 
-**Менше шуму. Більше спокою.**<br>
-Одна кнопка — і процесор з відеокартою працюють тихіше й холодніше.<br>
-А ще датчики, автоматика, підрахунок енергії, захист і сервіс — в одному гарному вікні українською.
+**Менше шуму → тихіший і холодніший ПК.**<br>
+Одна кнопка — і процесор з відеокартою працюють тихіше: окремі режими для CPU і GPU.<br>
+Датчики, автоматика, енергія в гривнях, захист і очищення диска — в одному вікні українською.<br>
+Безкоштовно, без реклами, з відкритим кодом.
 
 [![Build](https://img.shields.io/github/actions/workflow/status/Dimonchikk/TyhyiPK/build.yml?label=Build&logo=github)](https://github.com/Dimonchikk/TyhyiPK/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/Dimonchikk/TyhyiPK?label=Release&color=0a84ff)](https://github.com/Dimonchikk/TyhyiPK/releases/latest)
-[![License](https://img.shields.io/github/license/Dimonchikk/TyhyiPK?label=License&color=30d158)](LICENSE)
-[![Windows](https://img.shields.io/badge/Windows-10%2F11-0078d4?logo=windows&logoColor=white)](#встановлення)
-[![.NET](https://img.shields.io/badge/.NET%20Framework-4.0-512bd4?logo=dotnet&logoColor=white)](#збирання)
-[![C#](https://img.shields.io/badge/C%23-5-239120?logo=csharp&logoColor=white)](src)
+[![Release](https://img.shields.io/github/v/release/Dimonchikk/TyhyiPK?label=Release&color=4c1)](https://github.com/Dimonchikk/TyhyiPK/releases/latest)
+[![License](https://img.shields.io/github/license/Dimonchikk/TyhyiPK?label=License&color=2ea44f)](LICENSE)
+[![Завантажень](https://img.shields.io/github/downloads/Dimonchikk/TyhyiPK/total?label=%D0%97%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B5%D0%BD%D1%8C&color=2ea44f)](https://github.com/Dimonchikk/TyhyiPK/releases)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11-0078d4)](#встановлення)
+[![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-512bd4?logo=dotnet&logoColor=white)](#збирання)
+[![Розмір](https://img.shields.io/badge/%D0%A0%D0%BE%D0%B7%D0%BC%D1%96%D1%80-~5.7%20MB-e05d44)](https://github.com/Dimonchikk/TyhyiPK/releases/latest)
 [![Telegram](https://img.shields.io/badge/Telegram-@tyhyi__pk-2aabee?logo=telegram&logoColor=white)](https://t.me/tyhyi_pk)
 
-### [⬇️ Завантажити останній реліз](https://github.com/Dimonchikk/TyhyiPK/releases/latest/download/Tykhyi-PK-setup.exe) · [Встановлення](#встановлення) · [Збирання](#збирання) · [Сайт](https://dimonchikk.github.io/TyhyiPK/) · [Telegram](https://t.me/tyhyi_pk)
+### [⬇️ Завантажити останній реліз](https://github.com/Dimonchikk/TyhyiPK/releases/latest/download/Tykhyi-PK-setup.exe) · [Встановлення](#встановлення) · [Можливості](#можливості) · [Збірка](#збирання) · [Сайт](https://dimonchikk.github.io/TyhyiPK/)
 
-<br>
+---
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/home-dark.png">
