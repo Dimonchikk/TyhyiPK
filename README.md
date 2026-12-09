@@ -86,6 +86,6 @@ cd TyhyiPK
 
 ## Ліцензія
 
-[MIT](LICENSE) © Дмитро Бричнік. LibreHardwareMonitor поширюється за ліцензією MPL 2.0.
+[MIT](LICENSE) © Дмитро Бричнік. LibreHardwareMonitor поширюється за ліцензією MPL 2.0, див. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 <div align="center"><sub>Зроблено в Україні 🇺🇦</sub></div>
