@@ -33,7 +33,7 @@ namespace TyhyiPK
             int h = AutoPageH - 8 - 80;
             pageAgent.Cards.Add(Ui.R(24, 8, 552, h));
             chat = new ChatView();
-            chat.Bounds = Ui.R(25, 9, 550, h - 2);
+            chat.Bounds = Ui.R(30, 14, 540, h - 12);
             chat.Chips = AgentChips;
             chat.ChipClicked += Ask;
             pageAgent.Controls.Add(chat);

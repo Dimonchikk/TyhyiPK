@@ -32,7 +32,8 @@ namespace TyhyiPK
 
         // Інтернет
         KeyValueList kvSpeed, kvVpn;
-        PillBtn btnSpeed, btnVpn;
+        PillBtn btnSpeed, btnVpn, btnCrash;
+        ProgressStrip pgCrash;
         Label lblNet, lblSleep;
         Toggle tgSleep;
         bool speedBusy, vpnBusy;
@@ -96,7 +97,7 @@ namespace TyhyiPK
             // Диск C: — скільки зайнято й чим (Windows, програми, ігри, фото…).
             p.Cards.Add(Ui.R(24, 4, 552, 140));
             diskBar = new DiskBar();
-            diskBar.Bounds = Ui.R(25, 5, 550, 138);
+            diskBar.Bounds = Ui.R(33, 10, 534, 128);
             p.Controls.Add(diskBar);
             Note(p, "Прибирає лише те, що безпечно видаляти: тимчасові файли, кеш і непотрібні звіти. Особисті файли, паролі, історія й вкладки браузера не зачіпаються.",
                 Ui.R(28, 152, 544, 40));
@@ -137,7 +138,6 @@ namespace TyhyiPK
             kvSpeed.Set(3, "Відвантаження", "—", Ui.Ink3);
             p.Controls.Add(kvSpeed);
             btnSpeed = SecBtn(p, "Перевірити швидкість", Ui.R(24, 194, 210, 36), (s, e) => SpeedTest(), true);
-            btnVpn = SecBtn(p, "Перевірити VPN", Ui.R(242, 194, 170, 36), (s, e) => VpnCheck(), false);
             pgSpeed = AddStrip(p, Ui.R(24, 192, 552, 40));
             p.Cards.Add(Ui.R(24, 242, 552, 92));
             kvVpn = new KeyValueList();
@@ -145,8 +145,9 @@ namespace TyhyiPK
             kvVpn.Set(0, "VPN", "—", Ui.Ink3);
             kvVpn.Set(1, "Сайти бачать тебе з", "—", Ui.Ink3);
             p.Controls.Add(kvVpn);
+            btnVpn = SecBtn(p, "Перевірити VPN", Ui.R(24, 344, 170, 36), (s, e) => VpnCheck(), true);
             lblNet = Note(p, "Швидкість міряється через сервери Cloudflare (близько 35 секунд). Пінг — затримка до 1.1.1.1: для ігор добре до 40 мс.",
-                Ui.R(28, 342, 544, 44));
+                Ui.R(28, 390, 544, 44));
 
             // «Не засинати під час завантажень» — перемикач на сторінці «Автоматика».
             tgSleep.Checked = Settings.GetBool("SmartSleep", true);
@@ -183,7 +184,8 @@ namespace TyhyiPK
             lstCrash.EmptyGood = true;
             lstCrash.SelectionChanged += (s, e) => ShowCrashDetail();
             lblCrash = Note(crash, "", Ui.R(28, 368, 544, 40));
-            SecBtn(crash, "Оновити", Ui.R(24, 412, 130, 36), (s, e) => LoadCrashes(true), false);
+            btnCrash = SecBtn(crash, "Перевірити ще раз", Ui.R(24, 412, 170, 36), (s, e) => LoadCrashes(true), true);
+            pgCrash = AddStrip(crash, Ui.R(24, 410, 552, 40));
             y = 8;
             Place(svcPages[6], crash, ref y, null);
 
@@ -508,7 +510,7 @@ namespace TyhyiPK
             kvSpeed.Set(2, "Завантаження", "", Ui.Ink3);
             kvSpeed.Set(3, "Відвантаження", "", Ui.Ink3);
             double ss = NetCheck.SpeedSeconds + 1.5;
-            pgSpeed.Start("Перевірка швидкості", 4 + 2 * ss, btnSpeed, btnVpn);
+            pgSpeed.Start("Перевірка швидкості", 4 + 2 * ss, btnSpeed);
             pgSpeed.Phase("пінг", 0, 0.1, 4);
             RunBg(() =>
             {
@@ -619,12 +621,28 @@ namespace TyhyiPK
 #endif
             if (crashBusy) return;
             crashBusy = true;
-            if (manual) lblCrash.Text = "Читаю журнали Windows…";
+            if (manual)
+            {
+                lblCrash.Text = "Читаю журнали Windows…";
+                pgCrash.Start("Пошук збоїв", 8, btnCrash);
+                pgCrash.Phase("сині екрани й раптові вимкнення за 90 днів", 0, 0.5, 4);
+            }
             RunBg(() =>
             {
                 var bs = SysLogs.BlueScreens(90);
+                if (manual) Ui_(() => pgCrash.Phase("вильоти й зависання програм за 30 днів", 0.5, 0.9, 4));
                 var apps = SysLogs.AppCrashes(30);
-                Ui_(() => { crashBusy = false; crashLoaded = DateTime.UtcNow; ShowCrashes(bs, apps); });
+                Ui_(() =>
+                {
+                    crashBusy = false;
+                    crashLoaded = DateTime.UtcNow;
+                    ShowCrashes(bs, apps);
+                    if (manual)
+                    {
+                        int n = crashBlue + crashApps;
+                        pgCrash.Finish(n == 0, n == 0 ? "Збоїв не знайдено — усе стабільно" : "Знайдено: синіх екранів — " + crashBlue + ", вильотів програм — " + crashApps);
+                    }
+                });
             });
         }
 

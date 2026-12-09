@@ -154,16 +154,16 @@ namespace TyhyiPK
             var g = Prep(e);
             if (total == 0) Refresh2();
             long used = Math.Max(0, total - free);
-            int pad = Ui.S(16);
+            int pad = Ui.S(8);   // картка вже має відступ — контрол стоїть усередині, не перекриваючи заокруглених кутів
             int w = Width - 2 * pad;
             string root = Storage.Root.TrimEnd('\\');
-            Ui.Text(g, "Диск " + root, Ui.BodySemi, new Rectangle(pad, Ui.S(12), w, Ui.S(22)), Ui.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Ui.Text(g, "Диск " + root, Ui.BodySemi, new Rectangle(pad, Ui.S(7), w, Ui.S(22)), Ui.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             string info = total > 0 ? "зайнято " + Sz(used) + " з " + Sz(total) + " · вільно " + Sz(free) : "";
             Color infoC = total > 0 && free < total / 10 ? Ui.Red : free < total / 5 ? Ui.Orange : Ui.Ink2;
-            Ui.Text(g, info, Ui.Small, new Rectangle(pad, Ui.S(12), w, Ui.S(22)), infoC, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            Ui.Text(g, info, Ui.Small, new Rectangle(pad, Ui.S(7), w, Ui.S(22)), infoC, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
 
             // Смужка
-            var bar = new Rectangle(pad, Ui.S(42), w, Ui.S(14));
+            var bar = new Rectangle(pad, Ui.S(37), w, Ui.S(14));
             Ui.FillRound(g, bar, bar.Height / 2f, Ui.Fill);
             if (total > 0)
             {
@@ -187,7 +187,7 @@ namespace TyhyiPK
             }
 
             // Легенда
-            int lx = pad, ly = Ui.S(68), lh = Ui.S(20), gap = Ui.S(16);
+            int lx = pad, ly = Ui.S(63), lh = Ui.S(20), gap = Ui.S(16);
             if (Parts == null || Parts.Count == 0)
             {
                 Ui.Text(g, Scanning ? "Рахую, що займає місце… (до хвилини)" : "", Ui.Small, new Rectangle(lx, ly, w, lh), Ui.Ink3, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
