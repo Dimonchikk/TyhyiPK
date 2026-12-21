@@ -39,6 +39,8 @@ namespace TyhyiPK
             btnGfxApply = SecBtn(p, "Застосувати", Ui.R(40, 118, 150, 36), (s, e) => GfxApply(segGfx.Selected), true);
             btnGfxAuto = SecBtn(p, "Автоналаштування", Ui.R(198, 118, 186, 36), (s, e) => GfxAuto(), false);
             btnGfxRestore = SecBtn(p, "Повернути як було", Ui.R(392, 118, 168, 36), (s, e) => GfxRestore(), false);
+            // Кнопки стоять на картці, а не на тлі сторінки — інакше навколо них видно прямокутник іншого кольору.
+            btnGfxApply.OnBg = btnGfxAuto.OnBg = btnGfxRestore.OnBg = false;
             lblGfxNote = Ui.MakeLabel(p, "", Ui.R(40, 164, 520, 140), Ui.Small, Ui.CInk2, Ui.CCard);
 
             p.SetCaption("cgfx", Ui.R(40, 330, 520, 18), "Ігри|натисни на гру, щоб налаштувати");
