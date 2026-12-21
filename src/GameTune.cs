@@ -1,0 +1,487 @@
+﻿// Тихий ПК — розділ «Ігри → Графіка»: готові пресети графіки для 15 популярних ігор і автоналаштування під ПК.
+// Для ігор, що зберігають налаштування у звичайних файлах (CS2, Fortnite, PUBG, Apex, Minecraft, Roblox), програма
+// сама записує пресет у файл, поки гра закрита, — змінює лише значення, що вже є у файлі, нічого не додає.
+// Перед першою зміною робить копію файлу, тож «Повернути як було» відновлює налаштування до втручання програми.
+// Решта ігор тримає налаштування на сервері чи в закритому форматі — для них програма показує, що виставити вручну.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace TyhyiPK
+{
+    class GameDef
+    {
+        public string Key, Name;
+        public string[] Procs = new string[0];      // назви процесів гри (без .exe)
+        public bool Esport;                          // змагальна гра: важливіші кадри, ніж краса
+        public Func<List<string>> Files;             // файли налаштувань (null — лише поради)
+        public Func<string, int, string> Apply;      // (вміст файлу, рівень) → новий вміст
+        public string[][] Advice;                    // рядки «налаштування|низькі|середні|трохи високі|високі»
+        public string Why;                           // чому лише поради
+        public bool CanWrite { get { return Files != null; } }
+    }
+
+    static class GameTune
+    {
+        public static readonly string[] Levels = { "Низькі", "Середні", "Трохи високі", "Високі" };
+        static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
+        static string Roaming { get { return Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData); } }
+        static string Home { get { return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } }
+        static string BackupRoot { get { return Path.Combine(Power.StateDir, "game-backups"); } }
+
+        public static string LastChanges = "";   // що змінилось під час останнього застосування
+
+        // ── Список ігор ──
+        public static readonly List<GameDef> All = new List<GameDef>
+        {
+            new GameDef
+            {
+                Key = "cs2", Name = "Counter-Strike 2", Procs = new[] { "cs2" }, Esport = true,
+                Files = () => SteamUserFiles("730\\local\\cfg\\cs2_video.txt"),
+                Apply = (t, l) => Kv(t, new Dictionary<string, int[]>
+                {
+                    { "setting.msaa_samples", new[] { 0, 2, 4, 4 } },
+                    { "setting.videocfg_shadow_quality", new[] { 0, 1, 2, 2 } },
+                    { "setting.videocfg_texture_detail", new[] { 0, 1, 2, 2 } },
+                    { "setting.r_texturefilteringquality", new[] { 1, 3, 4, 5 } },
+                    { "setting.shaderquality", new[] { 0, 0, 1, 1 } },
+                    { "setting.videocfg_particle_detail", new[] { 0, 1, 2, 2 } },
+                    { "setting.videocfg_ao_detail", new[] { 0, 0, 1, 2 } },
+                }, l),
+            },
+            new GameDef
+            {
+                Key = "fortnite", Name = "Fortnite", Procs = new[] { "FortniteClient-Win64-Shipping", "FortniteLauncher" }, Esport = true,
+                Files = () => Existing(Path.Combine(Local, "FortniteGame\\Saved\\Config\\WindowsClient\\GameUserSettings.ini")),
+                Apply = Unreal,
+            },
+            new GameDef
+            {
+                Key = "pubg", Name = "PUBG: Battlegrounds", Procs = new[] { "TslGame" }, Esport = true,
+                Files = () => Existing(Path.Combine(Local, "TslGame\\Saved\\Config\\WindowsNoEditor\\GameUserSettings.ini")),
+                Apply = Unreal,
+            },
+            new GameDef
+            {
+                Key = "apex", Name = "Apex Legends", Procs = new[] { "r5apex", "r5apex_dx12" }, Esport = true,
+                Files = () => Existing(Path.Combine(Home, "Saved Games\\Respawn\\Apex\\local\\videoconfig.txt")),
+                Apply = (t, l) => Kv(t, new Dictionary<string, int[]>
+                {
+                    { "setting.mat_antialias_mode", new[] { 0, 12, 12, 12 } },
+                    { "setting.csm_enabled", new[] { 0, 1, 1, 1 } },
+                    { "setting.ssao_enabled", new[] { 0, 0, 1, 1 } },
+                    { "setting.volumetric_lighting", new[] { 0, 0, 1, 1 } },
+                    { "setting.particle_cpu_level", new[] { 0, 1, 2, 3 } },
+                }, l),
+            },
+            new GameDef
+            {
+                Key = "minecraft", Name = "Minecraft", Procs = new[] { "javaw" },
+                Files = () => Existing(Path.Combine(Roaming, ".minecraft\\options.txt")),
+                Apply = (t, l) => Colon(t, new Dictionary<string, string[]>
+                {
+                    { "renderDistance", new[] { "6", "10", "14", "20" } },
+                    { "simulationDistance", new[] { "5", "8", "10", "12" } },
+                    { "graphicsMode", new[] { "0", "1", "1", "1" } },
+                    { "ao", new[] { "false", "true", "true", "true" } },
+                    { "entityShadows", new[] { "false", "true", "true", "true" } },
+                    { "particles", new[] { "2", "1", "0", "0" } },
+                    { "biomeBlendRadius", new[] { "0", "1", "2", "2" } },
+                }, l),
+            },
+            new GameDef
+            {
+                Key = "roblox", Name = "Roblox", Procs = new[] { "RobloxPlayerBeta" },
+                Files = () => Glob(Path.Combine(Local, "Roblox"), "GlobalBasicSettings_*.xml"),
+                Apply = (t, l) =>
+                {
+                    int q = new[] { 2, 4, 7, 10 }[l];
+                    t = Xml(t, "int", "GraphicsQualityLevel", q.ToString());
+                    return Xml(t, "token", "SavedQualityLevel", q.ToString());
+                },
+            },
+            new GameDef
+            {
+                Key = "valorant", Name = "Valorant", Procs = new[] { "VALORANT-Win64-Shipping" }, Esport = true,
+                Why = "Valorant зберігає налаштування на серверах Riot і перезаписує файли — виставити треба в самій грі.",
+                Advice = new[]
+                {
+                    new[] { "Якість матеріалів", "Низька", "Середня", "Висока", "Висока" },
+                    new[] { "Якість текстур", "Низька", "Середня", "Висока", "Висока" },
+                    new[] { "Якість деталей", "Низька", "Низька", "Середня", "Висока" },
+                    new[] { "Згладжування", "Немає", "MSAA 2x", "MSAA 4x", "MSAA 4x" },
+                    new[] { "Анізотропна фільтрація", "1x", "4x", "8x", "16x" },
+                    new[] { "Віньєтка, блум, спотворення", "Вимк.", "Вимк.", "Вимк.", "Увімк." },
+                },
+            },
+            new GameDef
+            {
+                Key = "dota2", Name = "Dota 2", Procs = new[] { "dota2" }, Esport = true,
+                Why = "Dota 2 перевіряє свої файли налаштувань — надійніше виставити в меню гри (Налаштування → Відео).",
+                Advice = new[]
+                {
+                    new[] { "Загальна якість (повзунок)", "Найшвидше", "Швидко", "Збалансовано", "Найкраще" },
+                    new[] { "Тіні", "Вимк.", "Низькі", "Середні", "Високі" },
+                    new[] { "Текстури", "Низькі", "Середні", "Високі", "Високі" },
+                    new[] { "Ефекти", "Низькі", "Середні", "Високі", "Високі" },
+                    new[] { "Трава й деревця на воді", "Вимк.", "Вимк.", "Увімк.", "Увімк." },
+                },
+            },
+            new GameDef
+            {
+                Key = "lol", Name = "League of Legends", Procs = new[] { "League of Legends" }, Esport = true,
+                Why = "League of Legends синхронізує налаштування з акаунтом Riot — виставити треба в самій грі (Esc → Відео).",
+                Advice = new[]
+                {
+                    new[] { "Персонажі", "Дуже низька", "Середня", "Висока", "Дуже висока" },
+                    new[] { "Довкілля", "Дуже низька", "Середня", "Висока", "Дуже висока" },
+                    new[] { "Ефекти", "Дуже низька", "Середня", "Висока", "Дуже висока" },
+                    new[] { "Тіні", "Без тіней", "Низька", "Середня", "Висока" },
+                    new[] { "Ліміт кадрів", "Без обмеження", "Без обмеження", "144", "144" },
+                },
+            },
+            new GameDef
+            {
+                Key = "gta5", Name = "GTA V", Procs = new[] { "GTA5", "GTA5_Enhanced" },
+                Why = "GTA V перевіряє налаштування під час запуску й може скинути змінений файл — виставити треба в меню гри (Налаштування → Графіка).",
+                Advice = new[]
+                {
+                    new[] { "Якість текстур", "Нормальна", "Висока", "Висока", "Дуже висока" },
+                    new[] { "Якість тіней", "Нормальна", "Висока", "Висока", "Дуже висока" },
+                    new[] { "Якість трави", "Нормальна", "Нормальна", "Висока", "Дуже висока" },
+                    new[] { "MSAA", "Вимк.", "Вимк.", "2x", "4x" },
+                    new[] { "Ефекти пост-обробки", "Нормальні", "Високі", "Дуже високі", "Ультра" },
+                    new[] { "Масштаб дальності", "0%", "30%", "60%", "100%" },
+                },
+            },
+            new GameDef
+            {
+                Key = "cyberpunk", Name = "Cyberpunk 2077", Procs = new[] { "Cyberpunk2077" },
+                Why = "Cyberpunk 2077 має складний файл налаштувань, тому надійніше вибрати пресет у меню гри (Налаштування → Графіка).",
+                Advice = new[]
+                {
+                    new[] { "Швидкий пресет", "Низький", "Середній", "Високий", "Ультра" },
+                    new[] { "DLSS / FSR", "Продуктивність", "Збалансований", "Якість", "Якість" },
+                    new[] { "Трасування променів", "Вимк.", "Вимк.", "Вимк.", "Середнє" },
+                    new[] { "Якість натовпу", "Низька", "Середня", "Висока", "Висока" },
+                },
+            },
+            new GameDef
+            {
+                Key = "warzone", Name = "Call of Duty: Warzone", Procs = new[] { "cod", "ModernWarfare" }, Esport = true,
+                Why = "Warzone зберігає налаштування в закритому форматі — виставити треба в самій грі (Налаштування → Графіка).",
+                Advice = new[]
+                {
+                    new[] { "Роздільна здатність текстур", "Дуже низька", "Низька", "Нормальна", "Висока" },
+                    new[] { "Якість тіней", "Дуже низька", "Низька", "Нормальна", "Висока" },
+                    new[] { "Масштабування (DLSS / FSR)", "Продуктивність", "Збалансований", "Якість", "Якість" },
+                    new[] { "Розмиття в русі", "Вимк.", "Вимк.", "Вимк.", "Вимк." },
+                    new[] { "Глибина різкості", "Вимк.", "Вимк.", "Вимк.", "Увімк." },
+                },
+            },
+            new GameDef
+            {
+                Key = "rust", Name = "Rust", Procs = new[] { "RustClient" },
+                Why = "Rust перезаписує свій файл під час виходу з гри — виставити треба в меню гри (Options → Graphics).",
+                Advice = new[]
+                {
+                    new[] { "Graphics quality", "0", "2", "4", "5" },
+                    new[] { "Shadow quality", "0", "1", "2", "2" },
+                    new[] { "Draw distance", "1500", "2000", "2500", "3000" },
+                    new[] { "Grass displacement", "Вимк.", "Вимк.", "Увімк.", "Увімк." },
+                },
+            },
+            new GameDef
+            {
+                Key = "rocket", Name = "Rocket League", Procs = new[] { "RocketLeague" }, Esport = true,
+                Why = "Rocket League тримає частину налаштувань в акаунті Epic — виставити треба в самій грі (Settings → Video).",
+                Advice = new[]
+                {
+                    new[] { "Quality preset", "Performance", "Quality", "High Quality", "High Quality" },
+                    new[] { "Render quality", "High Performance", "High Quality", "High Quality", "High Quality" },
+                    new[] { "World detail", "Performance", "Quality", "High Quality", "High Quality" },
+                    new[] { "Dynamic shadows, Ambient occlusion", "Вимк.", "Вимк.", "Увімк.", "Увімк." },
+                },
+            },
+            new GameDef
+            {
+                Key = "wot", Name = "World of Tanks / Мир танков", Procs = new[] { "WorldOfTanks", "Tanki" },
+                Why = "World of Tanks має складний файл налаштувань — виставити треба в самій грі (Налаштування → Графіка).",
+                Advice = new[]
+                {
+                    new[] { "Якість графіки", "Мінімальна", "Середня", "Висока", "Максимальна" },
+                    new[] { "Рендер", "Стандартний", "Покращений", "Покращений", "Покращений" },
+                    new[] { "Якість тіней", "Вимк.", "Середня", "Висока", "Максимальна" },
+                    new[] { "Дальність промальовування", "Мала", "Середня", "Висока", "Максимальна" },
+                },
+            },
+        };
+
+        public static GameDef Find(string key) { return All.FirstOrDefault(g => g.Key == key); }
+
+        // ── Чи встановлена гра й де її файли ──
+        public static List<string> FilesOf(GameDef g)
+        {
+            if (!g.CanWrite) return new List<string>();
+            try { return g.Files(); } catch { return new List<string>(); }
+        }
+
+        public static bool Running(GameDef g)
+        {
+            foreach (string n in g.Procs)
+            {
+                Process[] ps;
+                try { ps = Process.GetProcessesByName(n); } catch { continue; }
+                bool hit = false;
+                foreach (var p in ps)
+                    using (p)
+                    {
+                        // Minecraft працює в javaw — рахуємо лише вікно з «Minecraft» у назві.
+                        if (n == "javaw") { try { if (p.MainWindowTitle.IndexOf("Minecraft", StringComparison.OrdinalIgnoreCase) >= 0) hit = true; } catch { } }
+                        else hit = true;
+                    }
+                if (hit) return true;
+            }
+            return false;
+        }
+
+        // ── Пресети: застосувати, повернути ──
+        // Повертає null при успіху або текст помилки для людини.
+        public static string ApplyPreset(GameDef g, int level)
+        {
+            LastChanges = "";
+            if (!g.CanWrite) return g.Why;
+            if (Running(g)) return "Спершу закрий " + g.Name + " — гра перезапише налаштування, коли вийдеш із неї.";
+            var files = FilesOf(g);
+            if (files.Count == 0) return "Не знайшов файлу налаштувань " + g.Name + ". Запусти гру хоча б раз, щоб вона його створила.";
+            int changed = 0, total = 0;
+            foreach (string f in files)
+            {
+                try
+                {
+                    Encoding enc;
+                    string text = Read(f, out enc);
+                    string fresh = g.Apply(text, level);
+                    total++;
+                    if (fresh == text) continue;
+                    Backup(g, f);
+                    Write(f, fresh, enc);
+                    changed++;
+                }
+                catch (Exception ex) { return "Не вдалося змінити файл: " + ex.Message; }
+            }
+            if (changed == 0 && LastChanges == "") return "У файлі " + g.Name + " не знайшлося знайомих налаштувань — нічого не змінено.";
+            Settings.Set("GamePreset_" + g.Key, level.ToString());
+            return null;
+        }
+
+        public static bool HasBackup(GameDef g)
+        {
+            return File.Exists(Path.Combine(BackupRoot, g.Key, "files.txt"));
+        }
+
+        public static string Restore(GameDef g)
+        {
+            if (!g.CanWrite) return "Цю гру програма не змінює, тож і повертати нічого — налаштування стоять ті, що ти виставив у грі.";
+            if (Running(g)) return "Спершу закрий " + g.Name + ".";
+            string dir = Path.Combine(BackupRoot, g.Key), map = Path.Combine(dir, "files.txt");
+            if (!File.Exists(map)) return "Немає збереженої копії — програма ще не змінювала налаштувань " + g.Name + ".";
+            try
+            {
+                foreach (string line in File.ReadAllLines(map))
+                {
+                    var p = line.Split('|');
+                    if (p.Length != 2) continue;
+                    string src = Path.Combine(dir, p[0]);
+                    if (!File.Exists(src)) continue;
+                    var attr = File.Exists(p[1]) ? File.GetAttributes(p[1]) : FileAttributes.Normal;
+                    if (File.Exists(p[1]) && (attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(p[1], attr & ~FileAttributes.ReadOnly);
+                    File.Copy(src, p[1], true);
+                    if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(p[1], attr);
+                }
+                Directory.Delete(dir, true);
+                Settings.Set("GamePreset_" + g.Key, "");
+                return null;
+            }
+            catch (Exception ex) { return "Не вдалося повернути: " + ex.Message; }
+        }
+
+        public static int CurrentPreset(GameDef g)
+        {
+            int v;
+            return int.TryParse(Settings.Get("GamePreset_" + g.Key, ""), out v) && v >= 0 && v < 4 ? v : -1;
+        }
+
+        // Копію робимо лише перед першою зміною: «Повернути як було» — це стан до втручання програми.
+        static void Backup(GameDef g, string file)
+        {
+            string dir = Path.Combine(BackupRoot, g.Key), map = Path.Combine(dir, "files.txt");
+            Directory.CreateDirectory(dir);
+            var lines = File.Exists(map) ? File.ReadAllLines(map).ToList() : new List<string>();
+            if (lines.Any(l => l.EndsWith("|" + file, StringComparison.OrdinalIgnoreCase))) return;
+            string name = lines.Count + "_" + Path.GetFileName(file);
+            File.Copy(file, Path.Combine(dir, name), true);
+            lines.Add(name + "|" + file);
+            File.WriteAllLines(map, lines);
+        }
+
+        static string Read(string f, out Encoding enc)
+        {
+            using (var r = new StreamReader(f, new UTF8Encoding(false), true))
+            {
+                string t = r.ReadToEnd();
+                enc = r.CurrentEncoding;
+                return t;
+            }
+        }
+
+        static void Write(string f, string text, Encoding enc)
+        {
+            // Зберігаємо як було: той самий BOM (або без нього) і атрибут «лише читання».
+            byte[] head = new byte[4];
+            int n;
+            using (var s = File.OpenRead(f)) n = s.Read(head, 0, 4);
+            bool bom = n >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF;
+            if (enc is UTF8Encoding) enc = new UTF8Encoding(bom);
+            var attr = File.GetAttributes(f);
+            if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, attr & ~FileAttributes.ReadOnly);
+            File.WriteAllText(f, text, enc);
+            if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, attr);
+        }
+
+        // ── Формати файлів: змінюємо лише ключі, що вже є ──
+        static void Note(string key, string val)
+        {
+            LastChanges += (LastChanges == "" ? "" : ", ") + key + " = " + val;
+        }
+
+        // Source 2 / Respawn: "setting.ключ"   "значення"
+        static string Kv(string t, Dictionary<string, int[]> map, int l)
+        {
+            foreach (var kv in map)
+            {
+                string val = kv.Value[l].ToString();
+                var re = new Regex("(\"" + Regex.Escape(kv.Key) + "\"\\s+\")([^\"]*)(\")", RegexOptions.IgnoreCase);
+                if (re.IsMatch(t)) { t = re.Replace(t, m => m.Groups[1].Value + val + m.Groups[3].Value); Note(kv.Key.Replace("setting.", ""), val); }
+            }
+            return t;
+        }
+
+        // Unreal Engine: sg.XxxQuality=0..3 у [ScalabilityGroups]; роздільну здатність (ResolutionQuality) не чіпаємо.
+        static string Unreal(string t, int l)
+        {
+            var re = new Regex(@"^(\s*sg\.(?!ResolutionQuality)\w+Quality\s*=\s*)(\d+)", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            bool any = false;
+            t = re.Replace(t, m => { any = true; return m.Groups[1].Value + l; });
+            if (any) Note("усі групи якості (sg.*Quality)", l.ToString());
+            return t;
+        }
+
+        // Minecraft: ключ:значення
+        static string Colon(string t, Dictionary<string, string[]> map, int l)
+        {
+            foreach (var kv in map)
+            {
+                string val = kv.Value[l];
+                var re = new Regex("^(" + Regex.Escape(kv.Key) + ":)(.*)$", RegexOptions.Multiline);
+                if (re.IsMatch(t)) { t = re.Replace(t, m => m.Groups[1].Value + val + (m.Groups[2].Value.EndsWith("\r") ? "\r" : "")); Note(kv.Key, val); }
+            }
+            return t;
+        }
+
+        // Roblox: <int name="Ключ">значення</int>
+        static string Xml(string t, string tag, string name, string val)
+        {
+            var re = new Regex("(<" + tag + " name=\"" + Regex.Escape(name) + "\">)([^<]*)(</" + tag + ">)");
+            if (re.IsMatch(t)) { t = re.Replace(t, m => m.Groups[1].Value + val + m.Groups[3].Value); Note(name, val); }
+            return t;
+        }
+
+        // ── Пошук файлів ──
+        static List<string> Existing(params string[] paths) { return paths.Where(File.Exists).ToList(); }
+
+        static List<string> Glob(string dir, string pattern)
+        {
+            try { return Directory.Exists(dir) ? Directory.GetFiles(dir, pattern).ToList() : new List<string>(); }
+            catch { return new List<string>(); }
+        }
+
+        // Файл у теці кожного акаунта Steam: userdata\<id>\…
+        static List<string> SteamUserFiles(string rel)
+        {
+            var res = new List<string>();
+            string ud = Path.Combine(Cleaner.SteamPath(), "userdata");
+            try
+            {
+                if (Directory.Exists(ud))
+                    foreach (string acc in Directory.GetDirectories(ud))
+                    {
+                        string f = Path.Combine(acc, rel);
+                        if (File.Exists(f)) res.Add(f);
+                    }
+            }
+            catch { }
+            return res;
+        }
+
+        // ── Автоналаштування: рівень за відеокартою, пам'яттю й екраном ──
+        public static string GpuName = "";
+        public static double RamGb = double.NaN;
+        public static int ScreenW;
+
+        // 0..3: наскільки потужна відеокарта (приблизно, за назвою).
+        public static int GpuTier()
+        {
+            string n = (GpuName ?? "").ToUpperInvariant();
+            int t = 0;
+            Match m;
+            if ((m = Regex.Match(n, @"RTX\s*(\d{2})(\d{2})")).Success)
+            {
+                int gen = int.Parse(m.Groups[1].Value), cls = int.Parse(m.Groups[2].Value);
+                if (gen >= 40) t = cls >= 70 ? 3 : 2;
+                else if (gen == 30) t = cls >= 80 ? 3 : cls >= 60 ? 2 : 1;
+                else t = cls >= 70 ? 2 : 1;   // RTX 20
+            }
+            else if ((m = Regex.Match(n, @"GTX\s*(\d{3,4})")).Success)
+            {
+                int v = int.Parse(m.Groups[1].Value);
+                t = v >= 1060 ? 1 : 0;   // GTX 1060 і новіші (зокрема 1650/1660) — середній рівень
+            }
+            else if ((m = Regex.Match(n, @"RX\s*(\d{4})")).Success)
+            {
+                int v = int.Parse(m.Groups[1].Value);
+                if (v >= 9000) t = 3;
+                else if (v >= 7000) t = v >= 7800 ? 3 : 2;
+                else if (v >= 6000) t = v >= 6600 ? 2 : 1;
+                else if (v >= 5000) t = v >= 5600 ? 1 : 0;
+                else t = 0;
+            }
+            else if ((m = Regex.Match(n, @"RX\s*(\d{3})\b")).Success) t = int.Parse(m.Groups[1].Value) >= 570 ? 1 : 0;   // RX 570/580/590
+            else if (Regex.IsMatch(n, @"ARC\s*(A7|B5|B7)")) t = 2;
+            else if (Regex.IsMatch(n, @"ARC\s*A")) t = 1;
+            if (n.Contains("LAPTOP") && t >= 2) t--;   // ноутбучна версія слабша за настільну
+            return t;
+        }
+
+        public static int Recommend(GameDef g)
+        {
+            int t = GpuTier();
+            if (ScreenW >= 3800) t--;                              // 4K — у 2,25 раза більше пікселів
+            if (!double.IsNaN(RamGb) && RamGb < 12) t = Math.Min(t, 1);
+            if (g.Esport) t--;                                     // у змагальних іграх кадри важливіші
+            return Math.Max(0, Math.Min(3, t));
+        }
+
+        public static string Hardware()
+        {
+            string gpu = string.IsNullOrEmpty(GpuName) ? "відеокарту не визначено" : GpuName;
+            string ram = double.IsNaN(RamGb) ? "" : " · " + Math.Round(RamGb) + " ГБ пам'яті";
+            string scr = ScreenW > 0 ? " · екран " + ScreenW + " пікс. завширшки" : "";
+            return gpu + ram + scr;
+        }
+    }
+}

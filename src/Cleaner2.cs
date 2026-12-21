@@ -244,6 +244,8 @@ namespace TyhyiPK
             return u > 0 && n.Length - u == 14 ? n.Substring(0, u) : n;
         }
 
+        public static string SteamPath() { return SteamDir(); }
+
         static string SteamDir()
         {
             try

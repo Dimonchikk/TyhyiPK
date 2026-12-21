@@ -298,24 +298,14 @@ namespace TyhyiPK
     {
         TimeSpan value;
         bool hover;
-        readonly ContextMenuStrip menu = new ContextMenuStrip();
+        TimePopup popup;
+        DateTime closedAt = DateTime.MinValue;
         public event EventHandler Changed;
 
         public TimeBox()
         {
             Cursor = Cursors.Hand;
             Font = Ui.BodySemi;
-            menu.ShowCheckMargin = true;
-            menu.ShowImageMargin = false;
-            EventHandler click = (s, e) => SetValue((TimeSpan)((ToolStripMenuItem)s).Tag, true);
-            for (int m = 0; m < 1440; m += 30)
-            {
-                var t = TimeSpan.FromMinutes(m);
-                var item = new ToolStripMenuItem(t.ToString("hh\\:mm"));
-                item.Tag = t;
-                item.Click += click;
-                menu.Items.Add(item);
-            }
         }
 
         public TimeSpan Value
@@ -326,9 +316,11 @@ namespace TyhyiPK
 
         void SetValue(TimeSpan v, bool raise)
         {
-            value = new TimeSpan((v.Hours % 24 + 24) % 24, v.Minutes, 0);
+            var nv = new TimeSpan((v.Hours % 24 + 24) % 24, v.Minutes, 0);
+            bool changed = nv != value;
+            value = nv;
             Invalidate();
-            if (raise && Changed != null) Changed(this, EventArgs.Empty);
+            if (raise && changed && Changed != null) Changed(this, EventArgs.Empty);
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -338,16 +330,149 @@ namespace TyhyiPK
         {
             base.OnMouseUp(e);
             if (e.Button != MouseButtons.Left) return;
-            foreach (ToolStripMenuItem item in menu.Items) item.Checked = (TimeSpan)item.Tag == value;
-            menu.Show(this, new Point(0, Height));
+            // Клік по полю, поки віконце відкрите, просто закриває його (а не відкриває знову).
+            if ((DateTime.UtcNow - closedAt).TotalMilliseconds < 250) return;
+            popup = new TimePopup(value);
+            popup.Picked += v => SetValue(v, true);
+            popup.FormClosed += (s, ev) => { closedAt = DateTime.UtcNow; popup = null; Invalidate(); };
+            var pt = PointToScreen(new Point(0, Height + Ui.S(4)));
+            var scr = Screen.FromControl(this).WorkingArea;
+            if (pt.Y + popup.Height > scr.Bottom) pt.Y = PointToScreen(Point.Empty).Y - popup.Height - Ui.S(4);
+            if (pt.X + popup.Width > scr.Right) pt.X = scr.Right - popup.Width;
+            popup.Location = pt;
+            popup.Show(FindForm());
         }
-
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = Prep(e);
-            Ui.FillRound(g, new RectangleF(0, 0, Width - 1, Height - 1), Ui.S(8), hover ? Ui.FillHover : Ui.Fill);
-            Ui.Text(g, value.ToString("hh\\:mm"), Font, ClientRectangle, Ui.Ink, Ui.Center);
+            bool open = popup != null;
+            Ui.FillRound(g, new RectangleF(0, 0, Width - 1, Height - 1), Ui.S(8), open ? Ui.Mix(Ui.Fill, Ui.Blue, 0.25f) : hover ? Ui.FillHover : Ui.Fill);
+            Ui.Text(g, value.ToString("hh\\:mm"), Font, ClientRectangle, open ? Ui.Blue : Ui.Ink, Ui.Center);
+        }
+    }
+
+    // Віконце вибору часу в стилі програми: дві колонки — години й хвилини (крок 5 хв), прокрутка коліщатком.
+    class TimePopup : Form
+    {
+        const int Rows = 7;
+        int hour, minute, hourTop, minTop, hoverCol = -1, hoverRow = -1;
+        public event Action<TimeSpan> Picked;
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        public TimePopup(TimeSpan v)
+        {
+            hour = v.Hours;
+            minute = v.Minutes / 5 * 5;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            KeyPreview = true;
+            DoubleBuffered = true;
+            Font = Ui.BodySemi;
+            ClientSize = new Size(Ui.S(196), RowH * Rows + Ui.S(72));
+            hourTop = Clamp(hour - Rows / 2, 24);
+            minTop = Clamp(minute / 5 - Rows / 2, 12);
+        }
+
+        int RowH { get { return Ui.S(34); } }
+        int Top0 { get { return Ui.S(40); } }
+        int ColW { get { return (ClientSize.Width - Ui.S(24)) / 2; } }
+        static int Clamp(int top, int count) { return Math.Max(0, Math.Min(count - Rows, top)); }
+
+        protected override CreateParams CreateParams
+        {
+            get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; }   // тінь
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }   // заокруглені кути Windows 11
+        }
+
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); Close(); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Escape) Close();
+            else if (e.KeyCode == Keys.Enter) { Pick(); Close(); }
+        }
+
+        void Pick() { if (Picked != null) Picked(new TimeSpan(hour, minute, 0)); }
+
+        Rectangle Cell(int col, int row)
+        {
+            return new Rectangle(Ui.S(8) + col * (ColW + Ui.S(8)), Top0 + row * RowH, ColW, RowH - Ui.S(2));
+        }
+
+        bool Hit(Point p, out int col, out int row)
+        {
+            col = -1; row = -1;
+            for (int c = 0; c < 2; c++)
+                for (int r = 0; r < Rows; r++)
+                    if (Cell(c, r).Contains(p)) { col = c; row = r; return true; }
+            return false;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int c, r;
+            Hit(e.Location, out c, out r);
+            if (c != hoverCol || r != hoverRow) { hoverCol = c; hoverRow = r; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hoverCol = hoverRow = -1; Invalidate(); }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            int step = e.Delta > 0 ? -1 : 1;
+            if (e.X < ClientSize.Width / 2) hourTop = Clamp(hourTop + step, 24);
+            else minTop = Clamp(minTop + step, 12);
+            OnMouseMove(e);
+            Invalidate();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+            int c, r;
+            if (!Hit(e.Location, out c, out r)) return;
+            if (c == 0) { hour = hourTop + r; Pick(); Invalidate(); }
+            else { minute = (minTop + r) * 5; Pick(); Close(); }   // години можна підібрати кількома кліками, хвилини — закривають віконце
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Color bg = Ui.Glass ? Ui.Solid(Ui.Card) : Ui.Card;
+            if (bg.A < 255) bg = Color.FromArgb(255, bg);
+            g.Clear(bg);
+            using (var pen = new Pen(Ui.Separator)) g.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            var cap = new Rectangle(Ui.S(8), Ui.S(10), ColW, Ui.S(22));
+            Ui.Text(g, "Години", Ui.Small, cap, Ui.Ink2, Ui.Center);
+            cap.X += ColW + Ui.S(8);
+            Ui.Text(g, "Хвилини", Ui.Small, cap, Ui.Ink2, Ui.Center);
+            for (int c = 0; c < 2; c++)
+                for (int r = 0; r < Rows; r++)
+                {
+                    int val = c == 0 ? hourTop + r : (minTop + r) * 5;
+                    bool sel = c == 0 ? val == hour : val == minute;
+                    var rc = Cell(c, r);
+                    if (sel) Ui.FillRound(g, rc, Ui.S(8), Ui.Blue);
+                    else if (c == hoverCol && r == hoverRow) Ui.FillRound(g, rc, Ui.S(8), Ui.FillHover);
+                    Ui.Text(g, val.ToString("00"), Font, rc, sel ? Color.White : Ui.Ink, Ui.Center);
+                }
+            // Підказка, що колонки прокручуються.
+            var hint = new Rectangle(0, Top0 + RowH * Rows, ClientSize.Width, ClientSize.Height - Top0 - RowH * Rows);
+            Ui.Text(g, "коліщатком — більше", Ui.Small, hint, Ui.Ink3, Ui.Center);
         }
     }
 

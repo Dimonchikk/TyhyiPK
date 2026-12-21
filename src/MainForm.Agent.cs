@@ -260,7 +260,7 @@ namespace TyhyiPK
                 var hot = stats.OrderByDescending(g => g.Hottest).First();
                 sb.Append("\nНайбільше ПК гріє «" + hot.Name + "».");
             }
-            return Msg(sb.ToString(), SetModes("Увімкнути «Прискорений»", "boost"), Go("Автоматика для ігор", SecAuto, 0), Go("Мої ігри", SecApps, 2));
+            return Msg(sb.ToString(), SetModes("Увімкнути «Прискорений»", "boost"), Go("Автоматика для ігор", SecAuto, 0), Go("Графіка ігор", SecGames, 0), Go("Мої ігри", SecGames, 1));
         }
 
         ChatMsg EnergyTips()
