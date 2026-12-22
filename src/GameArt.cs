@@ -71,8 +71,23 @@ namespace TyhyiPK
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                     g.DrawImage(img, 0, 0, b.Width, b.Height);
                 }
+                if (Blank(b)) { b.Dispose(); return null; }
                 return b;
             }
+        }
+
+        // Одноколірна заглушка замість обкладинки (Steam віддає таку, коли картинка лежить за іншою адресою).
+        static bool Blank(Bitmap b)
+        {
+            int lo = 255, hi = 0;
+            for (int y = 1; y < 12; y++)
+                for (int x = 1; x < 24; x++)
+                {
+                    var c = b.GetPixel(b.Width * x / 24, b.Height * y / 12);
+                    lo = Math.Min(lo, Math.Min(c.R, Math.Min(c.G, c.B)));
+                    hi = Math.Max(hi, Math.Max(c.R, Math.Max(c.G, c.B)));
+                }
+            return hi - lo < 16;
         }
 
         static Bitmap Download(GameDef g)
@@ -82,8 +97,8 @@ namespace TyhyiPK
             string catalogError = null;
             if (g.SteamId > 0)
             {
-                urls.Add("https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.SteamId + "/header.jpg");
-                urls.Add("steam-api");   // новіші ігри мають іншу адресу — її знає лише каталог; питаємо його, тільки якщо проста не спрацювала
+                urls.Add("steam-api");   // справжню адресу обкладинки знає каталог магазину
+                urls.Add("https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.SteamId + "/header.jpg");   // запасна: для новіших ігор тут лежить сіра заглушка
             }
             else
             {
@@ -104,7 +119,7 @@ namespace TyhyiPK
                     if (from == null) { log += url + ": немає картинки\r\n"; continue; }
                     byte[] data = Fetch(from, 24 << 20);
                     var b = Decode(data);
-                    if (b == null) { log += url + ": замала картинка\r\n"; continue; }
+                    if (b == null) { log += url + ": порожня або замала картинка\r\n"; continue; }
                     try { Directory.CreateDirectory(CacheDir); File.WriteAllBytes(Path.Combine(CacheDir, g.ArtKey + ".jpg"), data); } catch { }
                     return b;
                 }
