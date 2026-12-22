@@ -2,6 +2,13 @@
 
 Кожна версія — окремий розділ «## номер». Текст розділу стає описом релізу на GitHub і дописом у Telegram-каналі.
 
+## 5.8
+- «Ігри → Графіка»: тепер 50 популярних ігор замість 15. Додано, зокрема, Marvel Rivals, THE FINALS, ARC Raiders, Battlefield 6, Rainbow Six Siege, Overwatch, S.T.A.L.K.E.R. 2, Escape from Tarkov, Red Dead Redemption 2, The Witcher 3, Elden Ring, Baldur's Gate 3, Hogwarts Legacy, Palworld, Forza Horizon 5, Euro Truck Simulator 2.
+- Програма вміє сама налаштовувати вже 16 ігор. Нові: Marvel Rivals, THE FINALS, ARC Raiders, Dead by Daylight, Palworld, Satisfactory, Hogwarts Legacy, Ready or Not, Clair Obscur: Expedition 33 і Squad. Для решти — поради, що виставити в меню гри.
+- Ігри, які є на твоєму ПК, стоять першими в списку. З'явився пошук за назвою.
+- Автоналаштування враховує вимогливість гри: для важких ігор радить нижчий пресет, для легких — вищий.
+- Тема «Скло»: після прокрутки більше не лишається старого тла в кутах полів.
+
 ## 5.7
 - «Ігри → Графіка»: у кожної гри тепер є обкладинка — велика біля вибраної гри й маленька у списку. Картинки програма бере з кешу Steam на твоєму ПК, а якщо їх там немає — один раз завантажує з магазину Steam.
 - Обкладинки Fortnite, Minecraft, Roblox, Valorant і League of Legends — з Microsoft Store, бо в Steam цих ігор немає. Без інтернету замість картинки буде кольорова плитка.

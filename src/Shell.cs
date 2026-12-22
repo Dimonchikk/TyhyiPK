@@ -852,11 +852,18 @@ namespace TyhyiPK
         {
             offset = Math.Max(0, Math.Min(Content.Height - Height, y));
             Content.Top = -offset;
-            if (Ui.Glass) Content.Invalidate(true);   // тло прив'язане до вікна — після прокрутки малюємо заново
+            if (Ui.Glass) Redraw(Content);   // тло прив'язане до вікна — після прокрутки малюємо заново
             int range = Content.Height - Height;
             bar.Frac = range <= 0 ? 1 : (float)Height / Content.Height;
             bar.Pos = range <= 0 ? 0 : (float)offset / range;
             bar.Invalidate();
+        }
+
+        // Кожен контрол окремо: контрол із вкладеним полем вводу інакше може лишитися зі старим тлом у кутах.
+        static void Redraw(Control c)
+        {
+            c.Invalidate();
+            foreach (Control x in c.Controls) if (x.Visible) Redraw(x);
         }
 
         public void ScrollToControl(Control c, int margin)

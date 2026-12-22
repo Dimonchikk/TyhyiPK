@@ -1,4 +1,4 @@
-﻿// Тихий ПК — розділ «Ігри → Графіка»: готові пресети графіки для 15 популярних ігор і автоналаштування під ПК.
+﻿// Тихий ПК — розділ «Ігри → Графіка»: готові пресети графіки для 50 популярних ігор і автоналаштування під ПК.
 // Для ігор, що зберігають налаштування у звичайних файлах (CS2, Fortnite, PUBG, Apex, Minecraft, Roblox), програма
 // сама записує пресет у файл, поки гра закрита, — змінює лише значення, що вже є у файлі, нічого не додає.
 // Перед першою зміною робить копію файлу, тож «Повернути як було» відновлює налаштування до втручання програми.
@@ -28,6 +28,7 @@ namespace TyhyiPK
         public string ArtKey { get { return SteamId > 0 ? SteamId.ToString() : StoreId; } }
         public string[] SteamExe;                    // шлях до .exe у steamapps\common — для значка
         public string Epic;                          // частина назви в Epic Games Launcher — для значка
+        public int Weight;                           // 1 — дуже вимоглива гра, -1 — легка
         public Func<string> OtherExe;                // інші місця встановлення
         public bool CanWrite { get { return Files != null; } }
     }
@@ -41,6 +42,28 @@ namespace TyhyiPK
         static string BackupRoot { get { return Path.Combine(Power.StateDir, "game-backups"); } }
 
         public static string LastChanges = "";   // що змінилось під час останнього застосування
+
+        // Загальні поради для ігор без власної таблиці (мають стояти вище за список ігор: він на них посилається).
+        const string MenuOnly = "Файлів цієї гри програма не чіпає — вибери пресет у її меню графіки. Назви пунктів можуть трохи відрізнятися.";
+        const string NoFile = "Файлу налаштувань не знайдено, тому виставити можна в меню графіки самої гри. Назви пунктів можуть трохи відрізнятися.";
+        static readonly string[][] Modern =
+        {
+            new[] { "Загальний пресет", "Низький", "Середній", "Високий", "Найвищий" },
+            new[] { "Текстури", "Середні", "Середні", "Високі", "Високі" },
+            new[] { "Тіні", "Низькі", "Середні", "Середні", "Високі" },
+            new[] { "Ефекти, туман, відбиття", "Низькі", "Низькі", "Середні", "Високі" },
+            new[] { "DLSS / FSR / XeSS (якщо є)", "Продуктивність", "Збалансований", "Якість", "Якість" },
+            new[] { "Розмиття в русі", "Вимк.", "Вимк.", "Вимк.", "Вимк." },
+        };
+        static readonly string[][] Classic =
+        {
+            new[] { "Загальний пресет", "Низький", "Середній", "Високий", "Найвищий" },
+            new[] { "Текстури", "Середні", "Середні", "Високі", "Високі" },
+            new[] { "Тіні", "Низькі", "Середні", "Середні", "Високі" },
+            new[] { "Згладжування", "Вимк.", "Найлегше", "Середнє", "Високе" },
+            new[] { "Дальність промальовування", "Мала", "Середня", "Велика", "Найбільша" },
+            new[] { "Розмиття в русі (якщо є)", "Вимк.", "Вимк.", "Вимк.", "Вимк." },
+        };
 
         // ── Список ігор ──
         public static readonly List<GameDef> All = new List<GameDef>
@@ -246,6 +269,53 @@ namespace TyhyiPK
                     new[] { "Дальність промальовування", "Мала", "Середня", "Висока", "Максимальна" },
                 },
             },
+
+            // ── Ігри на Unreal Engine зі звичайним GameUserSettings.ini, далі — ігри, для яких лише поради ──
+            new GameDef { Key = "rivals", Name = "Marvel Rivals", SteamId = 2767030, Esport = true, Procs = new[] { "Marvel-Win64-Shipping" },
+                Files = () => UnrealFiles("Marvel"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "finals", Name = "THE FINALS", SteamId = 2073850, Esport = true, Procs = new[] { "Discovery", "Discovery-d" },
+                Files = () => UnrealFiles("Discovery"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "arcraiders", Name = "ARC Raiders", SteamId = 1808500, Procs = new[] { "PioneerGame" },
+                Files = () => UnrealFiles("PioneerGame"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "dbd", Name = "Dead by Daylight", SteamId = 381210, Procs = new[] { "DeadByDaylight-Win64-Shipping", "DeadByDaylight-EGS-Shipping" },
+                Files = () => UnrealFiles("DeadByDaylight"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "palworld", Name = "Palworld", SteamId = 1623730, Procs = new[] { "Palworld-Win64-Shipping" },
+                Files = () => UnrealFiles("Pal"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "satisfactory", Name = "Satisfactory", SteamId = 526870, Procs = new[] { "FactoryGameSteam-Win64-Shipping", "FactoryGameEGS-Win64-Shipping" },
+                Files = () => UnrealFiles("FactoryGame"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "hogwarts", Name = "Hogwarts Legacy", SteamId = 990080, Weight = 1, Procs = new[] { "HogwartsLegacy" },
+                Files = () => UnrealFiles("Hogwarts Legacy"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "readyornot", Name = "Ready or Not", SteamId = 1144200, Procs = new[] { "ReadyOrNotSteam-Win64-Shipping", "ReadyOrNot-Win64-Shipping" },
+                Files = () => UnrealFiles("ReadyOrNot"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "expedition33", Name = "Clair Obscur: Expedition 33", SteamId = 1903340, Weight = 1, Procs = new[] { "SandFall-Win64-Shipping" },
+                Files = () => UnrealFiles("Sandfall"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "squad", Name = "Squad", SteamId = 393380, Procs = new[] { "SquadGame" },
+                Files = () => UnrealFiles("SquadGame"), Apply = Unreal, Advice = Modern, Why = NoFile },
+            new GameDef { Key = "stalker2", Name = "S.T.A.L.K.E.R. 2: Серце Чорнобиля", SteamId = 1643320, Weight = 1, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "bf6", Name = "Battlefield 6", SteamId = 2807960, Esport = true, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "r6", Name = "Rainbow Six Siege", SteamId = 359550, Esport = true, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "overwatch", Name = "Overwatch", SteamId = 2357570, Esport = true, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "deadlock", Name = "Deadlock", SteamId = 1422450, Esport = true, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "fc26", Name = "EA SPORTS FC 26", SteamId = 3405690, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "warthunder", Name = "War Thunder", SteamId = 236390, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "tarkov", Name = "Escape from Tarkov", SteamId = 3932890, Weight = 1, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "dayz", Name = "DayZ", SteamId = 221100, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "helldivers", Name = "Helldivers 2", SteamId = 553850, Weight = 1, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "rdr2", Name = "Red Dead Redemption 2", SteamId = 1174180, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "witcher3", Name = "The Witcher 3: Wild Hunt", SteamId = 292030, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "eldenring", Name = "Elden Ring", SteamId = 1245620, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "bg3", Name = "Baldur's Gate 3", SteamId = 1086940, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "wukong", Name = "Black Myth: Wukong", SteamId = 2358720, Weight = 1, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "ark", Name = "ARK: Survival Ascended", SteamId = 2399830, Weight = 1, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "forza5", Name = "Forza Horizon 5", SteamId = 1551360, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "ets2", Name = "Euro Truck Simulator 2", SteamId = 227300, Weight = -1, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "beamng", Name = "BeamNG.drive", SteamId = 284160, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "seaofthieves", Name = "Sea of Thieves", SteamId = 1172620, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "warframe", Name = "Warframe", SteamId = 230410, Weight = -1, Advice = Modern, Why = MenuOnly },
+            new GameDef { Key = "tf2", Name = "Team Fortress 2", SteamId = 440, Esport = true, Weight = -1, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "sims4", Name = "The Sims 4", SteamId = 1222670, Weight = -1, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "phasmophobia", Name = "Phasmophobia", SteamId = 739630, Advice = Classic, Why = MenuOnly },
+            new GameDef { Key = "valheim", Name = "Valheim", SteamId = 892970, Advice = Classic, Why = MenuOnly },
         };
 
         public static GameDef Find(string key) { return All.FirstOrDefault(g => g.Key == key); }
@@ -431,6 +501,23 @@ namespace TyhyiPK
         // ── Пошук файлів ──
         static List<string> Existing(params string[] paths) { return paths.Where(File.Exists).ToList(); }
 
+        // Unreal Engine: %LOCALAPPDATA%\<гра>\Saved\Config\<Windows | WindowsClient | WindowsNoEditor>\GameUserSettings.ini
+        static List<string> UnrealFiles(string folder)
+        {
+            string dir = Path.Combine(Local, folder, "Saved", "Config");
+            return Existing(new[] { "Windows", "WindowsClient", "WindowsNoEditor" }.Select(p => Path.Combine(dir, p, "GameUserSettings.ini")).ToArray());
+        }
+
+        // Чи встановлена гра: є файл налаштувань, запис у бібліотеці Steam або сам .exe.
+        public static bool Installed(GameDef g)
+        {
+            if (FilesOf(g).Count > 0) return true;
+            if (g.SteamId > 0)
+                foreach (string lib in SteamLibraries())
+                    try { if (File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + g.SteamId + ".acf"))) return true; } catch { }
+            return ExeOf(g) != null;
+        }
+
         static List<string> Glob(string dir, string pattern)
         {
             try { return Directory.Exists(dir) ? Directory.GetFiles(dir, pattern).ToList() : new List<string>(); }
@@ -604,6 +691,7 @@ namespace TyhyiPK
             int t = GpuTier();
             if (ScreenW >= 3800) t--;                              // 4K — у 2,25 раза більше пікселів
             if (!double.IsNaN(RamGb) && RamGb < 12) t = Math.Min(t, 1);
+            t -= g.Weight;
             if (g.Esport) t--;                                     // у змагальних іграх кадри важливіші
             return Math.Max(0, Math.Min(3, t));
         }

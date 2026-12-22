@@ -60,7 +60,19 @@ namespace TyhyiPK
         {
             using (var ms = new MemoryStream(data))
             using (var img = Image.FromStream(ms))
-                return img.Width < 100 || img.Height < 40 ? null : new Bitmap(img);
+            {
+                if (img.Width < 100 || img.Height < 40) return null;
+                // Тримаємо в пам'яті невелику копію: ігор 50, а оригінал буває 3840×2160.
+                float k = Math.Min(1f, 480f / img.Width);
+                var b = new Bitmap((int)(img.Width * k), (int)(img.Height * k));
+                using (var g = Graphics.FromImage(b))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(img, 0, 0, b.Width, b.Height);
+                }
+                return b;
+            }
         }
 
         static Bitmap Download(GameDef g)
@@ -70,9 +82,8 @@ namespace TyhyiPK
             string catalogError = null;
             if (g.SteamId > 0)
             {
-                try { urls.Add(HeaderUrl(Json("https://store.steampowered.com/api/appdetails?filters=basic&appids=" + g.SteamId))); }
-                catch (Exception ex) { catalogError = ex.Message; }
                 urls.Add("https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.SteamId + "/header.jpg");
+                urls.Add("steam-api");   // новіші ігри мають іншу адресу — її знає лише каталог; питаємо його, тільки якщо проста не спрацювала
             }
             else
             {
@@ -89,7 +100,9 @@ namespace TyhyiPK
                 if (url == null) continue;
                 try
                 {
-                    byte[] data = Fetch(url, 24 << 20);
+                    string from = url == "steam-api" ? HeaderUrl(Json("https://store.steampowered.com/api/appdetails?filters=basic&appids=" + g.SteamId)) : url;
+                    if (from == null) { log += url + ": немає картинки\r\n"; continue; }
+                    byte[] data = Fetch(from, 24 << 20);
                     var b = Decode(data);
                     if (b == null) { log += url + ": замала картинка\r\n"; continue; }
                     try { Directory.CreateDirectory(CacheDir); File.WriteAllBytes(Path.Combine(CacheDir, g.ArtKey + ".jpg"), data); } catch { }

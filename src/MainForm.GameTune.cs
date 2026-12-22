@@ -1,5 +1,5 @@
 ﻿// Тихий ПК — сторінка «Ігри → Графіка»: вибрана гра, чотири пресети, «Автоналаштування», «Повернути як було»
-// і список із 15 ігор. Логіка запису файлів — у GameTune.cs.
+// і список із 50 ігор із пошуком. Логіка запису файлів — у GameTune.cs.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -15,6 +15,7 @@ namespace TyhyiPK
         HeroCard heroGfx;
         InfoList lstGfx;
         CoverBox boxGfx;
+        SearchBox findGfx;
         Label lblGfxName, lblGfxState, lblGfxNote;
         Segmented segGfx;
         PillBtn btnGfxApply, btnGfxAuto, btnGfxRestore, btnGfxAll;
@@ -25,7 +26,7 @@ namespace TyhyiPK
 
         void BuildGameTune()
         {
-            var p = gfxSec = Section(1154);
+            var p = gfxSec = Section(1208);
 
             // Вибрана гра: назва, стан, пресети й кнопки.
             p.Cards.Add(Ui.R(24, 0, 552, 366));
@@ -46,8 +47,11 @@ namespace TyhyiPK
             btnGfxApply.OnBg = btnGfxAuto.OnBg = btnGfxRestore.OnBg = false;
             lblGfxNote = Ui.MakeLabel(p, "", Ui.R(40, 222, 520, 136), Ui.Small, Ui.CInk2, Ui.CCard);
 
-            p.SetCaption("cgfx", Ui.R(40, 384, 520, 18), "Ігри|натисни на гру, щоб налаштувати");
-            lstGfx = SecList(p, Ui.R(24, 404, 552, 698), "Список ігор");
+            p.SetCaption("cgfx", Ui.R(40, 384, 520, 18), "Ігри|спершу ті, що є на цьому ПК · натисни, щоб налаштувати");
+            findGfx = new SearchBox("Знайти гру…") { Bounds = Ui.R(24, 408, 552, 38) };
+            findGfx.Box.TextChanged += (s, e) => FillGfxList();
+            p.Controls.Add(findGfx);
+            lstGfx = SecList(p, Ui.R(24, 456, 552, 698), "Список ігор");
             GameArt.Loaded += () => { try { BeginInvoke(new MethodInvoker(() => { lstGfx.Invalidate(); boxGfx.Invalidate(); })); } catch { } };
             lstGfx.SelectionChanged += (s, e) =>
             {
@@ -55,7 +59,7 @@ namespace TyhyiPK
                 var g = it == null ? null : it.Tag as GameDef;
                 if (g != null) SelectGfx(g);
             };
-            btnGfxAll = SecBtn(p, "Автоналаштувати всі знайдені ігри", Ui.R(24, 1112, 300, 36), (s, e) => GfxAutoAll(), false);
+            btnGfxAll = SecBtn(p, "Автоналаштувати всі знайдені ігри", Ui.R(24, 1166, 300, 36), (s, e) => GfxAutoAll(), false);
         }
 
         // Залізо для автоналаштування читаємо один раз у фоні (WMI повільний).
@@ -101,33 +105,40 @@ namespace TyhyiPK
         void OnGfxShown()
         {
             LoadGfxHardware();
-            GameArt.Load(GameTune.All);
+            GameArt.Load(GameTune.All.OrderByDescending(GameTune.Installed));   // спершу — встановлені
             ShowGfxList();
         }
 
         void ShowGfxList()
         {
-            int tier = GameTune.GpuTier();
             heroGfx.Set("Графіка ігор під твій ПК.",
                 "Автоналаштування підбирає пресет для найбільшої кількості кадрів. " + GameTune.Hardware() + ".", "game", Ui.Blue);
-            var sel = gfxGame;
-            lstGfx.SetItems(GameTune.All.Select(g =>
+            FillGfxList();
+            SelectGfx(gfxGame ?? GameTune.All.OrderByDescending(GameTune.Installed).First());
+        }
+
+        void FillGfxList()
+        {
+            string q = findGfx.Box.Text.Trim();
+            var list = GameTune.All.Where(g => q == "" || g.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                .Select(g => new { G = g, Here = GameTune.Installed(g) }).OrderByDescending(x => x.Here).ToList();
+            lstGfx.EmptyText = "Такої гри в списку немає.";
+            lstGfx.SetItems(list.Select(x =>
             {
-                bool found = g.CanWrite && GameTune.FilesOf(g).Count > 0;
+                var g = x.G;
+                bool file = GameTune.FilesOf(g).Count > 0;
                 int cur = GameTune.CurrentPreset(g);
-                string sub = !g.CanWrite ? "лише поради — виставити в самій грі"
-                    : found ? (cur >= 0 ? "зараз: " + GameTune.Levels[cur] : "можна налаштувати автоматично")
-                    : "не знайдено на цьому ПК";
                 return new InfoItem
                 {
                     Title = g.Name,
-                    Sub = sub,
+                    Sub = file ? (cur >= 0 ? "зараз: " + GameTune.Levels[cur] : "можна налаштувати автоматично")
+                        : x.Here ? "встановлено · поради, що виставити в грі"
+                        : g.CanWrite ? "не знайдено на цьому ПК" : "поради, що виставити в грі",
                     Right = "радимо: " + GameTune.Levels[GameTune.Recommend(g)],
                     Cover = g,
                     Tag = g,
                 };
             }).ToList());
-            SelectGfx(sel ?? GameTune.All[0]);
         }
 
         void SelectGfx(GameDef g)
@@ -137,12 +148,14 @@ namespace TyhyiPK
             lblGfxName.Text = g.Name;
             bool found = g.CanWrite && GameTune.FilesOf(g).Count > 0;
             int cur = GameTune.CurrentPreset(g);
+            bool tips = !g.CanWrite || !found && g.Advice != null;
             lblGfxState.Text = !g.CanWrite ? "Цю гру програма не змінює сама — нижче, що виставити в її меню."
+                : !found && GameTune.Installed(g) ? "Гра встановлена, але файлу налаштувань ще немає. Запусти її хоча б раз — тоді програма зможе налаштувати її сама."
                 : !found ? "Гру не знайдено. Якщо вона встановлена, запусти її хоча б раз — тоді з'явиться файл налаштувань."
                 : cur >= 0 ? "Зараз стоїть пресет «" + GameTune.Levels[cur] + "», виставлений «Тихим ПК»."
                 : "Налаштування знайдено — можна застосувати пресет одним натиском.";
             segGfx.Selected = cur >= 0 ? cur : GameTune.Recommend(g);
-            btnGfxApply.Text = g.CanWrite ? "Застосувати" : "Показати поради";
+            btnGfxApply.Text = !tips ? "Застосувати" : "Показати поради";
             ShowGfxNote();
         }
 
@@ -151,7 +164,7 @@ namespace TyhyiPK
             var g = gfxGame;
             if (g == null) return;
             int l = Math.Max(0, segGfx.Selected);
-            if (!g.CanWrite)
+            if (!g.CanWrite || g.Advice != null && GameTune.FilesOf(g).Count == 0)
             {
                 lblGfxNote.Text = g.Why + "\n" + string.Join("\n", g.Advice.Select(a => "• " + a[0] + ": " + a[l + 1]));
                 return;
@@ -173,7 +186,7 @@ namespace TyhyiPK
         {
             var g = gfxGame;
             if (g == null || level < 0) return;
-            if (!g.CanWrite) { ShowGfxNote(); return; }
+            if (!g.CanWrite || g.Advice != null && GameTune.FilesOf(g).Count == 0) { ShowGfxNote(); return; }
             string err = GameTune.ApplyPreset(g, level);
             if (err != null) { MessageBox.Show(this, err, "Тихий ПК", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             heroGfx.Set("«" + g.Name + "»: пресет «" + GameTune.Levels[level] + "» застосовано.", "Запусти гру — нові налаштування вже діють. Не сподобалось — «Повернути як було».", "game", Ui.Green);
@@ -215,13 +228,57 @@ namespace TyhyiPK
             GameTune.LastChanges = "";
             if (done.Count == 0 && skipped.Count == 0)
             {
-                MessageBox.Show(this, "Не знайшов на цьому ПК ігор, які програма може налаштувати сама (CS2, Fortnite, PUBG, Apex, Minecraft, Roblox).",
+                MessageBox.Show(this, "Не знайшов на цьому ПК ігор, які програма може налаштувати сама (CS2, Fortnite, PUBG, Apex, Minecraft, Roblox, Marvel Rivals, THE FINALS, Palworld та інші).",
                     "Тихий ПК", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             MessageBox.Show(this, (done.Count > 0 ? "Налаштовано:\n" + string.Join("\n", done) : "") +
                 (skipped.Count > 0 ? "\n\nПропущено:\n" + string.Join("\n", skipped) : ""), "Тихий ПК", MessageBoxButtons.OK, MessageBoxIcon.Information);
             ShowGfxList();
+        }
+    }
+
+    // Поле пошуку з лупою.
+    class SearchBox : UiControl
+    {
+        public readonly TextBox Box = new TextBox();
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
+
+        public SearchBox(string hint)
+        {
+            OnBg = true;
+            Cursor = Cursors.IBeam;
+            Box.BorderStyle = BorderStyle.None;
+            Box.Font = Ui.Body;
+            Controls.Add(Box);
+            Ui.Rethemers.Add(Retheme);
+            Retheme();
+            Box.HandleCreated += (s, e) => { try { SendMessage(Box.Handle, 0x1501, (IntPtr)1, hint); } catch { } };
+            Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; Box.Text = ""; } };
+            Click += (s, e) => Box.Focus();
+        }
+
+        void Retheme() { Box.BackColor = Ui.SolidOnCard(Ui.Fill); Box.ForeColor = Ui.Ink; Invalidate(); }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            int h = Box.PreferredHeight;
+            Box.Bounds = new Rectangle(Ui.S(40), (Height - h) / 2, Math.Max(Ui.S(40), Width - Ui.S(56)), h);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = Prep(e);
+            Ui.FillRound(g, new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f, Ui.SolidOnCard(Ui.Fill));
+            float d = Ui.S(11), x = Ui.S(16), y = (Height - d) / 2f - Ui.S(1);
+            using (var pen = new Pen(Ui.Ink2, Math.Max(1.4f, 1.6f * Ui.Scale)))
+            {
+                g.DrawEllipse(pen, x, y, d, d);
+                g.DrawLine(pen, x + d * 0.86f, y + d * 0.86f, x + d + Ui.S(4), y + d + Ui.S(4));
+            }
         }
     }
 }
