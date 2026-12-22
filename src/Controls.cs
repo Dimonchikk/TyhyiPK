@@ -808,6 +808,7 @@ namespace TyhyiPK
         public bool? Check;   // галочка ліворуч (null — немає)
         public string IconPath;   // значок програми (якщо списку ввімкнено Icons)
         public string IconKey;    // або намальований значок на кольоровій плитці (колір — Dot)
+        public string Badge;      // зелена мітка після назви
         public GameDef Cover;     // широка обкладинка гри замість значка
         public object Tag;
     }
@@ -1007,7 +1008,16 @@ namespace TyhyiPK
                     }
                     int rightW = string.IsNullOrEmpty(it.Right) ? 0 : TextRenderer.MeasureText(g, it.Right, Ui.BodySemi, Size.Empty, TextFormatFlags.NoPadding).Width + Ui.S(6);
                     int w = Width - x - pad - rightW - Ui.S(6);
-                    Ui.Text(g, it.Title, Ui.BodySemi, new Rectangle(x, y + Ui.S(5), w, Ui.S(20)), Ui.Ink, Ui.Left);
+                    int tw = w;
+                    if (!string.IsNullOrEmpty(it.Badge))
+                    {
+                        int bw = TextRenderer.MeasureText(g, it.Badge, Ui.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Ui.S(16);
+                        tw = Math.Min(TextRenderer.MeasureText(g, it.Title, Ui.BodySemi, Size.Empty, TextFormatFlags.NoPadding).Width + Ui.S(4), w - bw - Ui.S(6));
+                        var br = new Rectangle(x + tw + Ui.S(6), y + Ui.S(6), bw, Ui.S(18));
+                        Ui.FillRound(g, br, br.Height / 2f, Color.FromArgb(Ui.Glass ? 70 : 40, Ui.Green));
+                        Ui.Text(g, it.Badge, Ui.Small, br, Ui.Green, Ui.Center);
+                    }
+                    Ui.Text(g, it.Title, Ui.BodySemi, new Rectangle(x, y + Ui.S(5), tw, Ui.S(20)), Ui.Ink, Ui.Left);
                     Ui.Text(g, it.Sub, Ui.Small, new Rectangle(x, y + Ui.S(25), w, Ui.S(17)), Ui.Ink2, Ui.Left);
                     if (rightW > 0)
                         Ui.Text(g, it.Right, Ui.BodySemi, new Rectangle(Width - pad - rightW, y, rightW, RowH), it.RightColor ?? Ui.Ink2, Ui.Right);

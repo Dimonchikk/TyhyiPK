@@ -105,6 +105,7 @@ namespace TyhyiPK
         void OnGfxShown()
         {
             LoadGfxHardware();
+            GameTune.Rescan();
             GameArt.Load(GameTune.All.OrderByDescending(GameTune.Installed));   // спершу — встановлені
             ShowGfxList();
         }
@@ -121,7 +122,7 @@ namespace TyhyiPK
         {
             string q = findGfx.Box.Text.Trim();
             var list = GameTune.All.Where(g => q == "" || g.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0)
-                .Select(g => new { G = g, Here = GameTune.Installed(g) }).OrderByDescending(x => x.Here).ToList();
+                .Select(g => new { G = g, Here = GameTune.Installed(g) }).OrderByDescending(x => x.Here).ThenByDescending(x => GameTune.FilesOf(x.G).Count > 0).ToList();
             lstGfx.EmptyText = "Такої гри в списку немає.";
             lstGfx.SetItems(list.Select(x =>
             {
@@ -131,11 +132,13 @@ namespace TyhyiPK
                 return new InfoItem
                 {
                     Title = g.Name,
-                    Sub = file ? (cur >= 0 ? "зараз: " + GameTune.Levels[cur] : "можна налаштувати автоматично")
-                        : x.Here ? "встановлено · поради, що виставити в грі"
+                    Sub = file && !x.Here && cur < 0 ? "гри не видно, є лише її файл налаштувань"
+                        : file ? (cur >= 0 ? "зараз: " + GameTune.Levels[cur] : "можна налаштувати автоматично")
+                        : x.Here ? (g.CanWrite ? "запусти гру хоча б раз — тоді налаштую" : "поради, що виставити в грі")
                         : g.CanWrite ? "не знайдено на цьому ПК" : "поради, що виставити в грі",
                     Right = "радимо: " + GameTune.Levels[GameTune.Recommend(g)],
                     Cover = g,
+                    Badge = x.Here ? "✓ є на ПК" : null,
                     Tag = g,
                 };
             }).ToList());

@@ -5,7 +5,7 @@
 ## 5.8
 - «Ігри → Графіка»: тепер 50 популярних ігор замість 15. Додано, зокрема, Marvel Rivals, THE FINALS, ARC Raiders, Battlefield 6, Rainbow Six Siege, Overwatch, S.T.A.L.K.E.R. 2, Escape from Tarkov, Red Dead Redemption 2, The Witcher 3, Elden Ring, Baldur's Gate 3, Hogwarts Legacy, Palworld, Forza Horizon 5, Euro Truck Simulator 2.
 - Програма вміє сама налаштовувати вже 16 ігор. Нові: Marvel Rivals, THE FINALS, ARC Raiders, Dead by Daylight, Palworld, Satisfactory, Hogwarts Legacy, Ready or Not, Clair Obscur: Expedition 33 і Squad. Для решти — поради, що виставити в меню гри.
-- Ігри, які є на твоєму ПК, стоять першими в списку. З'явився пошук за назвою.
+- Ігри, які є на твоєму ПК, стоять першими в списку й мають зелену мітку «✓ є на ПК». Програма шукає їх у Steam, Epic Games і серед встановлених програм Windows (Riot, Battle.net, EA тощо). З'явився пошук за назвою.
 - Автоналаштування враховує вимогливість гри: для важких ігор радить нижчий пресет, для легких — вищий.
 - Тема «Скло»: після прокрутки більше не лишається старого тла в кутах полів.
 

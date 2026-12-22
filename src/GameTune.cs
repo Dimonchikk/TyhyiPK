@@ -508,14 +508,61 @@ namespace TyhyiPK
             return Existing(new[] { "Windows", "WindowsClient", "WindowsNoEditor" }.Select(p => Path.Combine(dir, p, "GameUserSettings.ini")).ToArray());
         }
 
-        // Чи встановлена гра: є файл налаштувань, запис у бібліотеці Steam або сам .exe.
+        // Чи встановлена гра на цьому ПК: запис у бібліотеці Steam, .exe, Epic або список встановлених програм Windows.
+        // Самого файлу налаштувань замало: він лишається й після видалення гри (виняток — Minecraft, у нього різні лаунчери).
+        static readonly Dictionary<string, bool> here = new Dictionary<string, bool>();
         public static bool Installed(GameDef g)
         {
-            if (FilesOf(g).Count > 0) return true;
-            if (g.SteamId > 0)
+            bool v;
+            if (here.TryGetValue(g.Key, out v)) return v;
+            v = ExeOf(g) != null || g.Key == "minecraft" && FilesOf(g).Count > 0;
+            if (!v && g.SteamId > 0)
                 foreach (string lib in SteamLibraries())
-                    try { if (File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + g.SteamId + ".acf"))) return true; } catch { }
-            return ExeOf(g) != null;
+                    try { if (File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + g.SteamId + ".acf"))) v = true; } catch { }
+            if (!v) v = Programs().Any(p => SameGame(p, g.Name));
+            return here[g.Key] = v;
+        }
+
+        // Перечитати, що встановлено (щоразу, коли відкривають сторінку: гру могли щойно поставити або видалити).
+        public static void Rescan() { here.Clear(); exeCache.Clear(); steamLibs = null; epicGames = null; programs = null; }
+
+        static List<string> programs;
+        static List<string> Programs()
+        {
+            if (programs != null) return programs;
+            var res = new List<string>();
+            var roots = new[]
+            {
+                new { Hive = Microsoft.Win32.RegistryHive.LocalMachine, View = Microsoft.Win32.RegistryView.Registry64 },
+                new { Hive = Microsoft.Win32.RegistryHive.LocalMachine, View = Microsoft.Win32.RegistryView.Registry32 },
+                new { Hive = Microsoft.Win32.RegistryHive.CurrentUser, View = Microsoft.Win32.RegistryView.Default },
+            };
+            foreach (var r in roots)
+                try
+                {
+                    using (var b = Microsoft.Win32.RegistryKey.OpenBaseKey(r.Hive, r.View))
+                    using (var k = b.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall"))
+                        if (k != null)
+                            foreach (string n in k.GetSubKeyNames())
+                            {
+                                if (n.StartsWith("Steam App", StringComparison.OrdinalIgnoreCase)) continue;   // Steam перевіряємо за його бібліотекою
+                                using (var a = k.OpenSubKey(n))
+                                {
+                                    string d = a == null ? null : a.GetValue("DisplayName") as string;
+                                    if (!string.IsNullOrEmpty(d)) res.Add(d);
+                                }
+                            }
+                }
+                catch { }
+            return programs = res;
+        }
+
+        // «Battlefield™ 6» і «Battlefield 6» — та сама гра. Коротку назву порівнюємо лише повністю, щоб «Rust» не збігся з чужою програмою.
+        public static bool SameGame(string program, string game)
+        {
+            Func<string, string> norm = t => new string(t.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+            string p = norm(program), g = norm(game.Split('/')[0]);
+            return p == g || g.Length >= 8 && p.StartsWith(g) || g.Length >= 12 && p.Contains(g);
         }
 
         static List<string> Glob(string dir, string pattern)
@@ -601,9 +648,9 @@ namespace TyhyiPK
                             string f = Path.Combine(lib, "steamapps\\common", rel);
                             if (hit == null && File.Exists(f)) hit = f;
                         }
-                if (hit == null && g.Epic != null)
+                if (hit == null)
                 {
-                    var e = EpicInstalled().FirstOrDefault(x => x.Item1.IndexOf(g.Epic, StringComparison.OrdinalIgnoreCase) >= 0 && File.Exists(x.Item2));
+                    var e = EpicInstalled().FirstOrDefault(x => (g.Epic != null ? x.Item1.IndexOf(g.Epic, StringComparison.OrdinalIgnoreCase) >= 0 : SameGame(x.Item1, g.Name)) && File.Exists(x.Item2));
                     if (e != null) hit = e.Item2;
                 }
                 if (hit == null && g.OtherExe != null) hit = g.OtherExe();
