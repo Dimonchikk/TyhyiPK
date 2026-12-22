@@ -22,7 +22,7 @@ namespace TyhyiPK
         public static event Action Loaded;   // з фонового потоку: з'явилася нова обкладинка
         static string CacheDir { get { return Path.Combine(Power.StateDir, "covers"); } }
 
-        // Підвантажити обкладинки всіх ігор у фоні. Невдалу спробу (немає інтернету) повторюємо не частіше ніж раз на 10 хвилин.
+        // Підвантажити обкладинки всіх ігор у фоні. Невдалу спробу (немає інтернету) повторюємо не частіше ніж раз на хвилину.
         public static void Load(IEnumerable<GameDef> games)
         {
             var need = new List<GameDef>();
@@ -31,7 +31,7 @@ namespace TyhyiPK
                 {
                     DateTime at;
                     if (g.ArtKey == null || art.ContainsKey(g.ArtKey)) continue;
-                    if (tried.TryGetValue(g.ArtKey, out at) && (DateTime.UtcNow - at).TotalMinutes < 10) continue;
+                    if (tried.TryGetValue(g.ArtKey, out at) && (DateTime.UtcNow - at).TotalMinutes < 1) continue;
                     tried[g.ArtKey] = DateTime.UtcNow;
                     need.Add(g);
                 }
@@ -66,21 +66,42 @@ namespace TyhyiPK
         static Bitmap Download(GameDef g)
         {
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2
-            byte[] data = g.SteamId > 0 ? FromSteam(g.SteamId) : FromStore(g.StoreId);
-            var b = data == null ? null : Decode(data);
-            if (b != null)
-                try { Directory.CreateDirectory(CacheDir); File.WriteAllBytes(Path.Combine(CacheDir, g.ArtKey + ".jpg"), data); } catch { }
-            return b;
+            var urls = new List<string>();
+            string catalogError = null;
+            if (g.SteamId > 0)
+            {
+                try { urls.Add(HeaderUrl(Json("https://store.steampowered.com/api/appdetails?filters=basic&appids=" + g.SteamId))); }
+                catch (Exception ex) { catalogError = ex.Message; }
+                urls.Add("https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.SteamId + "/header.jpg");
+            }
+            else
+            {
+                string u = null;
+                try { u = StoreUrl(Json("https://displaycatalog.mp.microsoft.com/v7.0/products?market=US&languages=en-us&bigIds=" + g.StoreId)); }
+                catch (Exception ex) { catalogError = ex.Message; }
+                foreach (string x in new[] { u, g.ArtUrl })
+                    if (x != null) { urls.Add(x + "?w=960&h=540"); urls.Add(x); }   // спершу зменшена копія: оригінал буває 3840×2160
+            }
+            // Пробуємо адреси по черзі, доки одна не дасть справжню картинку.
+            string log = catalogError == null ? "" : "каталог: " + catalogError + "\r\n";
+            foreach (string url in urls)
+            {
+                if (url == null) continue;
+                try
+                {
+                    byte[] data = Fetch(url, 24 << 20);
+                    var b = Decode(data);
+                    if (b == null) { log += url + ": замала картинка\r\n"; continue; }
+                    try { Directory.CreateDirectory(CacheDir); File.WriteAllBytes(Path.Combine(CacheDir, g.ArtKey + ".jpg"), data); } catch { }
+                    return b;
+                }
+                catch (Exception ex) { log += url + ": " + ex.Message + "\r\n"; }
+            }
+            try { Directory.CreateDirectory(CacheDir); File.WriteAllText(Path.Combine(CacheDir, "error-" + g.Key + ".txt"), log); } catch { }
+            return null;
         }
 
-        static byte[] FromStore(string id)
-        {
-            string json = System.Text.Encoding.UTF8.GetString(Fetch("https://displaycatalog.mp.microsoft.com/v7.0/products?market=US&languages=en-us&bigIds=" + id, 8 << 20));
-            string url = StoreUrl(json);
-            if (url == null) return null;
-            try { return Fetch(url + "?w=960&h=540", 8 << 20); }   // зменшена копія: оригінал буває 3840×2160
-            catch { return Fetch(url, 24 << 20); }
-        }
+        static string Json(string url) { return System.Text.Encoding.UTF8.GetString(Fetch(url, 16 << 20)); }
 
         // Широка картинка гри: з назвою (TitledHeroArt), а якщо такої немає — без назви (SuperHeroArt).
         public static string StoreUrl(string json)
@@ -100,20 +121,6 @@ namespace TyhyiPK
             return null;
         }
 
-        static byte[] FromSteam(int id)
-        {
-            string url = null;
-            try
-            {
-                string json = System.Text.Encoding.UTF8.GetString(Fetch("https://store.steampowered.com/api/appdetails?filters=basic&appids=" + id, 1 << 20));
-                url = HeaderUrl(json);
-            }
-            catch { }
-            byte[] data = null;
-            if (url != null) try { data = Fetch(url, 4 << 20); } catch { }
-            return data ?? Fetch("https://cdn.cloudflare.steamstatic.com/steam/apps/" + id + "/header.jpg", 4 << 20);
-        }
-
         // Адреса картинки з відповіді магазину; беремо лише з серверів Steam.
         public static string HeaderUrl(string json)
         {
@@ -127,7 +134,7 @@ namespace TyhyiPK
         {
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.UserAgent = "TyhyiPK/" + AppVersion.Text;
-            req.Timeout = req.ReadWriteTimeout = 15000;
+            req.Timeout = req.ReadWriteTimeout = 30000;
             using (var resp = req.GetResponse())
             using (var src = resp.GetResponseStream())
             using (var ms = new MemoryStream())
@@ -160,7 +167,8 @@ namespace TyhyiPK
                 {
                     gr.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     gr.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    gr.DrawImage(src, (w - dw) / 2f, (h - dh) / 2f, dw, dh);
+                    // У картинок Microsoft Store (16:9) логотип угорі — зайве обрізаємо лише знизу.
+                    gr.DrawImage(src, (w - dw) / 2f, g.SteamId == 0 ? 0 : (h - dh) / 2f, dw, dh);
                 }
             }
             return sized[key] = res;

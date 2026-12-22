@@ -24,6 +24,7 @@ namespace TyhyiPK
         public string Why;                           // чому лише поради
         public int SteamId;                          // номер гри в Steam — для обкладинки (GameArt.cs)
         public string StoreId;                       // номер у Microsoft Store — для обкладинки ігор, яких немає в Steam
+        public string ArtUrl;                        // запасна пряма адреса обкладинки, якщо каталог не відповів
         public string ArtKey { get { return SteamId > 0 ? SteamId.ToString() : StoreId; } }
         public string[] SteamExe;                    // шлях до .exe у steamapps\common — для значка
         public string Epic;                          // частина назви в Epic Games Launcher — для значка
@@ -92,7 +93,8 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "minecraft", Name = "Minecraft", Procs = new[] { "javaw" },
-                StoreId = "9NXP44L49SHJ",
+                StoreId = "9NBLGGH2JHXJ",
+                ArtUrl = "https://store-images.s-microsoft.com/image/apps.415.13510798885735219.53a3b855-fde7-4304-925c-9db1cd1c34a8.b07e27c9-cdb1-4433-982b-7df0888f871c",
                 Files = () => Existing(Path.Combine(Roaming, ".minecraft\\options.txt")),
                 Apply = (t, l) => Colon(t, new Dictionary<string, string[]>
                 {
