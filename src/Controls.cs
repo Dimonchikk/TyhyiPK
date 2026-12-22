@@ -808,6 +808,7 @@ namespace TyhyiPK
         public bool? Check;   // галочка ліворуч (null — немає)
         public string IconPath;   // значок програми (якщо списку ввімкнено Icons)
         public string IconKey;    // або намальований значок на кольоровій плитці (колір — Dot)
+        public GameDef Cover;     // широка обкладинка гри замість значка
         public object Tag;
     }
 
@@ -837,6 +838,13 @@ namespace TyhyiPK
             if (cache.Count > 300) cache.Clear();
             cache[path] = img;
             return img;
+        }
+
+        public static Color TileColor(string name)
+        {
+            int h = 0;
+            foreach (char ch in (name ?? "").ToLowerInvariant()) h = h * 31 + ch;
+            return Tiles[(h & 0x7fffffff) % Tiles.Length];
         }
 
         public static void Draw(Graphics g, InfoItem it, RectangleF r)
@@ -971,7 +979,13 @@ namespace TyhyiPK
                         }
                         x += d + Ui.S(10);
                     }
-                    if (Icons)
+                    if (it.Cover != null)
+                    {
+                        int ch = Ui.S(34), cw = Ui.S(73);   // пропорції обкладинки Steam — 460×215
+                        GameArt.Draw(g, it.Cover, new Rectangle(x, y + (RowH - ch) / 2, cw, ch), Ui.S(5), false);
+                        x += cw + Ui.S(12);
+                    }
+                    else if (Icons)
                     {
                         float isz = Ui.S(30);
                         var ir = new RectangleF(x, y + (RowH - isz) / 2f, isz, isz);

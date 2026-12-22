@@ -22,6 +22,10 @@ namespace TyhyiPK
         public Func<string, int, string> Apply;      // (вміст файлу, рівень) → новий вміст
         public string[][] Advice;                    // рядки «налаштування|низькі|середні|трохи високі|високі»
         public string Why;                           // чому лише поради
+        public int SteamId;                          // номер гри в Steam — для обкладинки (GameArt.cs)
+        public string[] SteamExe;                    // шлях до .exe у steamapps\common — для значка
+        public string Epic;                          // частина назви в Epic Games Launcher — для значка
+        public Func<string> OtherExe;                // інші місця встановлення
         public bool CanWrite { get { return Files != null; } }
     }
 
@@ -41,6 +45,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "cs2", Name = "Counter-Strike 2", Procs = new[] { "cs2" }, Esport = true,
+                SteamId = 730, SteamExe = new[] { "Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe" },
                 Files = () => SteamUserFiles("730\\local\\cfg\\cs2_video.txt"),
                 Apply = (t, l) => Kv(t, new Dictionary<string, int[]>
                 {
@@ -56,18 +61,21 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "fortnite", Name = "Fortnite", Procs = new[] { "FortniteClient-Win64-Shipping", "FortniteLauncher" }, Esport = true,
+                Epic = "Fortnite",
                 Files = () => Existing(Path.Combine(Local, "FortniteGame\\Saved\\Config\\WindowsClient\\GameUserSettings.ini")),
                 Apply = Unreal,
             },
             new GameDef
             {
                 Key = "pubg", Name = "PUBG: Battlegrounds", Procs = new[] { "TslGame" }, Esport = true,
+                SteamId = 578080, SteamExe = new[] { "PUBG\\TslGame\\Binaries\\Win64\\TslGame.exe" },
                 Files = () => Existing(Path.Combine(Local, "TslGame\\Saved\\Config\\WindowsNoEditor\\GameUserSettings.ini")),
                 Apply = Unreal,
             },
             new GameDef
             {
                 Key = "apex", Name = "Apex Legends", Procs = new[] { "r5apex", "r5apex_dx12" }, Esport = true,
+                SteamId = 1172470, SteamExe = new[] { "Apex Legends\\r5apex.exe" }, Epic = "Apex",
                 Files = () => Existing(Path.Combine(Home, "Saved Games\\Respawn\\Apex\\local\\videoconfig.txt")),
                 Apply = (t, l) => Kv(t, new Dictionary<string, int[]>
                 {
@@ -96,6 +104,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "roblox", Name = "Roblox", Procs = new[] { "RobloxPlayerBeta" },
+                OtherExe = () => LatestIn(Path.Combine(Local, "Roblox\\Versions"), "RobloxPlayerBeta.exe"),
                 Files = () => Glob(Path.Combine(Local, "Roblox"), "GlobalBasicSettings_*.xml"),
                 Apply = (t, l) =>
                 {
@@ -107,6 +116,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "valorant", Name = "Valorant", Procs = new[] { "VALORANT-Win64-Shipping" }, Esport = true,
+                OtherExe = () => FirstExisting("C:\\Riot Games\\VALORANT\\live\\VALORANT.exe", "D:\\Riot Games\\VALORANT\\live\\VALORANT.exe"),
                 Why = "Valorant зберігає налаштування на серверах Riot і перезаписує файли — виставити треба в самій грі.",
                 Advice = new[]
                 {
@@ -121,6 +131,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "dota2", Name = "Dota 2", Procs = new[] { "dota2" }, Esport = true,
+                SteamId = 570, SteamExe = new[] { "dota 2 beta\\game\\bin\\win64\\dota2.exe" },
                 Why = "Dota 2 перевіряє свої файли налаштувань — надійніше виставити в меню гри (Налаштування → Відео).",
                 Advice = new[]
                 {
@@ -134,6 +145,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "lol", Name = "League of Legends", Procs = new[] { "League of Legends" }, Esport = true,
+                OtherExe = () => FirstExisting("C:\\Riot Games\\League of Legends\\LeagueClient.exe", "D:\\Riot Games\\League of Legends\\LeagueClient.exe"),
                 Why = "League of Legends синхронізує налаштування з акаунтом Riot — виставити треба в самій грі (Esc → Відео).",
                 Advice = new[]
                 {
@@ -147,6 +159,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "gta5", Name = "GTA V", Procs = new[] { "GTA5", "GTA5_Enhanced" },
+                SteamId = 271590, SteamExe = new[] { "Grand Theft Auto V\\GTA5.exe", "Grand Theft Auto V Enhanced\\GTA5_Enhanced.exe" }, Epic = "Grand Theft Auto V",
                 Why = "GTA V перевіряє налаштування під час запуску й може скинути змінений файл — виставити треба в меню гри (Налаштування → Графіка).",
                 Advice = new[]
                 {
@@ -161,6 +174,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "cyberpunk", Name = "Cyberpunk 2077", Procs = new[] { "Cyberpunk2077" },
+                SteamId = 1091500, SteamExe = new[] { "Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe" }, Epic = "Cyberpunk",
                 Why = "Cyberpunk 2077 має складний файл налаштувань, тому надійніше вибрати пресет у меню гри (Налаштування → Графіка).",
                 Advice = new[]
                 {
@@ -173,6 +187,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "warzone", Name = "Call of Duty: Warzone", Procs = new[] { "cod", "ModernWarfare" }, Esport = true,
+                SteamId = 1962663, SteamExe = new[] { "Call of Duty HQ\\cod.exe" },
                 Why = "Warzone зберігає налаштування в закритому форматі — виставити треба в самій грі (Налаштування → Графіка).",
                 Advice = new[]
                 {
@@ -186,6 +201,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "rust", Name = "Rust", Procs = new[] { "RustClient" },
+                SteamId = 252490, SteamExe = new[] { "Rust\\RustClient.exe" },
                 Why = "Rust перезаписує свій файл під час виходу з гри — виставити треба в меню гри (Options → Graphics).",
                 Advice = new[]
                 {
@@ -198,6 +214,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "rocket", Name = "Rocket League", Procs = new[] { "RocketLeague" }, Esport = true,
+                SteamId = 252950, SteamExe = new[] { "rocketleague\\Binaries\\Win64\\RocketLeague.exe" }, Epic = "Rocket League",
                 Why = "Rocket League тримає частину налаштувань в акаунті Epic — виставити треба в самій грі (Settings → Video).",
                 Advice = new[]
                 {
@@ -210,6 +227,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "wot", Name = "World of Tanks / Мир танков", Procs = new[] { "WorldOfTanks", "Tanki" },
+                SteamId = 1407200, OtherExe = () => FirstExisting("C:\\Games\\World_of_Tanks_EU\\WorldOfTanks.exe", "C:\\Games\\World_of_Tanks\\WorldOfTanks.exe", "C:\\Games\\Tanki\\Tanki.exe"),
                 Why = "World of Tanks має складний файл налаштувань — виставити треба в самій грі (Налаштування → Графіка).",
                 Advice = new[]
                 {
@@ -426,6 +444,111 @@ namespace TyhyiPK
             }
             catch { }
             return res;
+        }
+
+        // ── Де встановлена гра (для значка) і чи є її обкладинка в кеші Steam на цьому ПК ──
+        static List<string> steamLibs;
+        static List<string> SteamLibraries()
+        {
+            if (steamLibs != null) return steamLibs;
+            var res = new List<string>();
+            string steam = Cleaner.SteamPath();
+            res.Add(steam);
+            try
+            {
+                string vdf = Path.Combine(steam, "steamapps\\libraryfolders.vdf");
+                if (File.Exists(vdf))
+                    foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
+                        res.Add(m.Groups[1].Value.Replace("\\\\", "\\"));
+            }
+            catch { }
+            return steamLibs = res.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        static List<Tuple<string, string>> epicGames;
+        static List<Tuple<string, string>> EpicInstalled()
+        {
+            if (epicGames != null) return epicGames;
+            var res = new List<Tuple<string, string>>();
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic\\EpicGamesLauncher\\Data\\Manifests");
+                if (Directory.Exists(dir))
+                    foreach (string f in Directory.GetFiles(dir, "*.item"))
+                    {
+                        string t = File.ReadAllText(f);
+                        var name = Regex.Match(t, "\"DisplayName\"\\s*:\\s*\"([^\"]*)\"");
+                        var loc = Regex.Match(t, "\"InstallLocation\"\\s*:\\s*\"([^\"]*)\"");
+                        var exe = Regex.Match(t, "\"LaunchExecutable\"\\s*:\\s*\"([^\"]*)\"");
+                        if (name.Success && loc.Success && exe.Success)
+                            res.Add(Tuple.Create(name.Groups[1].Value, Path.Combine(Regex.Unescape(loc.Groups[1].Value), Regex.Unescape(exe.Groups[1].Value))));
+                    }
+            }
+            catch { }
+            return epicGames = res;
+        }
+
+        static readonly Dictionary<string, string> exeCache = new Dictionary<string, string>();
+
+        // Шлях до .exe встановленої гри (для значка в списку) або null.
+        public static string ExeOf(GameDef g)
+        {
+            string hit;
+            if (exeCache.TryGetValue(g.Key, out hit)) return hit;
+            hit = null;
+            try
+            {
+                if (g.SteamExe != null)
+                    foreach (string lib in SteamLibraries())
+                        foreach (string rel in g.SteamExe)
+                        {
+                            string f = Path.Combine(lib, "steamapps\\common", rel);
+                            if (hit == null && File.Exists(f)) hit = f;
+                        }
+                if (hit == null && g.Epic != null)
+                {
+                    var e = EpicInstalled().FirstOrDefault(x => x.Item1.IndexOf(g.Epic, StringComparison.OrdinalIgnoreCase) >= 0 && File.Exists(x.Item2));
+                    if (e != null) hit = e.Item2;
+                }
+                if (hit == null && g.OtherExe != null) hit = g.OtherExe();
+            }
+            catch { }
+            exeCache[g.Key] = hit;
+            return hit;
+        }
+
+        // Обкладинка з кешу Steam на цьому ПК (Steam сам зберігає її для своєї бібліотеки) або null.
+        public static string CoverOf(GameDef g)
+        {
+            if (g.SteamId == 0) return null;
+            try
+            {
+                string lc = Path.Combine(Cleaner.SteamPath(), "appcache\\librarycache");
+                string old = Path.Combine(lc, g.SteamId + "_header.jpg");
+                if (File.Exists(old)) return old;
+                string dir = Path.Combine(lc, g.SteamId.ToString());
+                if (Directory.Exists(dir))
+                {
+                    var f = Directory.GetFiles(dir, "header.jpg", SearchOption.AllDirectories).FirstOrDefault()
+                        ?? Directory.GetFiles(dir, "library_header.jpg", SearchOption.AllDirectories).FirstOrDefault();
+                    if (f != null) return f;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static string FirstExisting(params string[] paths) { return paths.FirstOrDefault(File.Exists); }
+
+        static string LatestIn(string dir, string exe)
+        {
+            try
+            {
+                if (!Directory.Exists(dir)) return null;
+                return Directory.GetDirectories(dir).Select(d => Path.Combine(d, exe)).Where(File.Exists)
+                    .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+            }
+            catch { return null; }
         }
 
         // ── Автоналаштування: рівень за відеокартою, пам'яттю й екраном ──

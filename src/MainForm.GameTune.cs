@@ -14,6 +14,7 @@ namespace TyhyiPK
         Page gfxSec, pageGfx;
         HeroCard heroGfx;
         InfoList lstGfx;
+        CoverBox boxGfx;
         Label lblGfxName, lblGfxState, lblGfxNote;
         Segmented segGfx;
         PillBtn btnGfxApply, btnGfxAuto, btnGfxRestore, btnGfxAll;
@@ -24,35 +25,37 @@ namespace TyhyiPK
 
         void BuildGameTune()
         {
-            var p = gfxSec = Section(1100);
+            var p = gfxSec = Section(1154);
 
             // Вибрана гра: назва, стан, пресети й кнопки.
-            p.Cards.Add(Ui.R(24, 0, 552, 312));
-            lblGfxName = Ui.MakeLabel(p, "", Ui.R(40, 12, 520, 28), Ui.Title, Ui.CInk, Ui.CCard);
-            lblGfxState = Ui.MakeLabel(p, "", Ui.R(40, 40, 520, 22), Ui.Small, Ui.CInk2, Ui.CCard);
+            p.Cards.Add(Ui.R(24, 0, 552, 366));
+            boxGfx = new CoverBox { Bounds = Ui.R(40, 16, 214, 100) };
+            p.Controls.Add(boxGfx);
+            lblGfxName = Ui.MakeLabel(p, "", Ui.R(268, 16, 292, 30), Ui.Title, Ui.CInk, Ui.CCard);
+            lblGfxState = Ui.MakeLabel(p, "", Ui.R(268, 48, 292, 68), Ui.Small, Ui.CInk2, Ui.CCard);
             segGfx = new Segmented();
             segGfx.Items = GameTune.Levels;
             segGfx.Accent = i => GfxColors[i]();
-            segGfx.Bounds = Ui.R(40, 72, 520, 34);
+            segGfx.Bounds = Ui.R(40, 130, 520, 34);
             segGfx.ItemClicked += i => { segGfx.Selected = i; ShowGfxNote(); };
             p.Controls.Add(segGfx);
-            btnGfxApply = SecBtn(p, "Застосувати", Ui.R(40, 118, 150, 36), (s, e) => GfxApply(segGfx.Selected), true);
-            btnGfxAuto = SecBtn(p, "Автоналаштування", Ui.R(198, 118, 186, 36), (s, e) => GfxAuto(), false);
-            btnGfxRestore = SecBtn(p, "Повернути як було", Ui.R(392, 118, 168, 36), (s, e) => GfxRestore(), false);
+            btnGfxApply = SecBtn(p, "Застосувати", Ui.R(40, 176, 150, 36), (s, e) => GfxApply(segGfx.Selected), true);
+            btnGfxAuto = SecBtn(p, "Автоналаштування", Ui.R(198, 176, 186, 36), (s, e) => GfxAuto(), false);
+            btnGfxRestore = SecBtn(p, "Повернути як було", Ui.R(392, 176, 168, 36), (s, e) => GfxRestore(), false);
             // Кнопки стоять на картці, а не на тлі сторінки — інакше навколо них видно прямокутник іншого кольору.
             btnGfxApply.OnBg = btnGfxAuto.OnBg = btnGfxRestore.OnBg = false;
-            lblGfxNote = Ui.MakeLabel(p, "", Ui.R(40, 164, 520, 140), Ui.Small, Ui.CInk2, Ui.CCard);
+            lblGfxNote = Ui.MakeLabel(p, "", Ui.R(40, 222, 520, 136), Ui.Small, Ui.CInk2, Ui.CCard);
 
-            p.SetCaption("cgfx", Ui.R(40, 330, 520, 18), "Ігри|натисни на гру, щоб налаштувати");
-            lstGfx = SecList(p, Ui.R(24, 350, 552, 698), "Список ігор");
-            lstGfx.Icons = true;
+            p.SetCaption("cgfx", Ui.R(40, 384, 520, 18), "Ігри|натисни на гру, щоб налаштувати");
+            lstGfx = SecList(p, Ui.R(24, 404, 552, 698), "Список ігор");
+            GameArt.Loaded += () => { try { BeginInvoke(new MethodInvoker(() => { lstGfx.Invalidate(); boxGfx.Invalidate(); })); } catch { } };
             lstGfx.SelectionChanged += (s, e) =>
             {
                 var it = lstGfx.SelectedItem;
                 var g = it == null ? null : it.Tag as GameDef;
                 if (g != null) SelectGfx(g);
             };
-            btnGfxAll = SecBtn(p, "Автоналаштувати всі знайдені ігри", Ui.R(24, 1058, 300, 36), (s, e) => GfxAutoAll(), false);
+            btnGfxAll = SecBtn(p, "Автоналаштувати всі знайдені ігри", Ui.R(24, 1112, 300, 36), (s, e) => GfxAutoAll(), false);
         }
 
         // Залізо для автоналаштування читаємо один раз у фоні (WMI повільний).
@@ -98,6 +101,7 @@ namespace TyhyiPK
         void OnGfxShown()
         {
             LoadGfxHardware();
+            GameArt.Load(GameTune.All);
             ShowGfxList();
         }
 
@@ -119,8 +123,7 @@ namespace TyhyiPK
                     Title = g.Name,
                     Sub = sub,
                     Right = "радимо: " + GameTune.Levels[GameTune.Recommend(g)],
-                    IconKey = "game",
-                    Dot = found ? Ui.Blue : g.CanWrite ? Ui.Ink3 : Ui.Purple,
+                    Cover = g,
                     Tag = g,
                 };
             }).ToList());
@@ -130,6 +133,7 @@ namespace TyhyiPK
         void SelectGfx(GameDef g)
         {
             gfxGame = g;
+            boxGfx.Game = g;
             lblGfxName.Text = g.Name;
             bool found = g.CanWrite && GameTune.FilesOf(g).Count > 0;
             int cur = GameTune.CurrentPreset(g);
