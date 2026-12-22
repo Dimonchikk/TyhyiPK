@@ -1,6 +1,7 @@
-// Тихий ПК — обкладинки ігор у розділі «Ігри → Графіка».
+﻿// Тихий ПК — обкладинки ігор у розділі «Ігри → Графіка».
 // Звідки: 1) кеш Steam на цьому ПК; 2) магазин Steam (офіційна картинка гри) — завантажується один раз і лежить у папці даних програми.
-// У саму програму картинки не вшиті. Ігри, яких немає в Steam, отримують кольорову плитку зі значком свого .exe.
+// 3) ігри, яких немає в Steam (Fortnite, Minecraft, Roblox, Valorant, LoL), — офіційна картинка з Microsoft Store.
+// У саму програму картинки не вшиті. Поки картинки немає (наприклад, без інтернету) — кольорова плитка зі значком гри.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -15,8 +16,8 @@ namespace TyhyiPK
     static class GameArt
     {
         static readonly object gate = new object();
-        static readonly Dictionary<int, Bitmap> art = new Dictionary<int, Bitmap>();
-        static readonly Dictionary<int, DateTime> tried = new Dictionary<int, DateTime>();
+        static readonly Dictionary<string, Bitmap> art = new Dictionary<string, Bitmap>();
+        static readonly Dictionary<string, DateTime> tried = new Dictionary<string, DateTime>();
         static readonly Dictionary<string, Bitmap> sized = new Dictionary<string, Bitmap>();   // лише потік вікна
         public static event Action Loaded;   // з фонового потоку: з'явилася нова обкладинка
         static string CacheDir { get { return Path.Combine(Power.StateDir, "covers"); } }
@@ -29,9 +30,9 @@ namespace TyhyiPK
                 foreach (var g in games)
                 {
                     DateTime at;
-                    if (g.SteamId == 0 || art.ContainsKey(g.SteamId)) continue;
-                    if (tried.TryGetValue(g.SteamId, out at) && (DateTime.UtcNow - at).TotalMinutes < 10) continue;
-                    tried[g.SteamId] = DateTime.UtcNow;
+                    if (g.ArtKey == null || art.ContainsKey(g.ArtKey)) continue;
+                    if (tried.TryGetValue(g.ArtKey, out at) && (DateTime.UtcNow - at).TotalMinutes < 10) continue;
+                    tried[g.ArtKey] = DateTime.UtcNow;
                     need.Add(g);
                 }
             if (need.Count == 0) return;
@@ -40,9 +41,9 @@ namespace TyhyiPK
                 foreach (var g in need)
                 {
                     Bitmap b = null;
-                    try { b = Open(GameTune.CoverOf(g)) ?? Open(Path.Combine(CacheDir, g.SteamId + ".jpg")) ?? Download(g.SteamId); } catch { }
+                    try { b = Open(GameTune.CoverOf(g)) ?? Open(Path.Combine(CacheDir, g.ArtKey + ".jpg")) ?? Download(g); } catch { }
                     if (b == null) continue;
-                    lock (gate) art[g.SteamId] = b;
+                    lock (gate) art[g.ArtKey] = b;
                     var h = Loaded;
                     if (h != null) try { h(); } catch { }
                 }
@@ -62,9 +63,45 @@ namespace TyhyiPK
                 return img.Width < 100 || img.Height < 40 ? null : new Bitmap(img);
         }
 
-        static Bitmap Download(int id)
+        static Bitmap Download(GameDef g)
         {
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2
+            byte[] data = g.SteamId > 0 ? FromSteam(g.SteamId) : FromStore(g.StoreId);
+            var b = data == null ? null : Decode(data);
+            if (b != null)
+                try { Directory.CreateDirectory(CacheDir); File.WriteAllBytes(Path.Combine(CacheDir, g.ArtKey + ".jpg"), data); } catch { }
+            return b;
+        }
+
+        static byte[] FromStore(string id)
+        {
+            string json = System.Text.Encoding.UTF8.GetString(Fetch("https://displaycatalog.mp.microsoft.com/v7.0/products?market=US&languages=en-us&bigIds=" + id, 8 << 20));
+            string url = StoreUrl(json);
+            if (url == null) return null;
+            try { return Fetch(url + "?w=960&h=540", 8 << 20); }   // зменшена копія: оригінал буває 3840×2160
+            catch { return Fetch(url, 24 << 20); }
+        }
+
+        // Широка картинка гри: з назвою (TitledHeroArt), а якщо такої немає — без назви (SuperHeroArt).
+        public static string StoreUrl(string json)
+        {
+            foreach (string purpose in new[] { "TitledHeroArt", "SuperHeroArt" })
+                foreach (Match o in Regex.Matches(json, "\\{[^{}]*\"ImagePurpose\"\\s*:\\s*\"" + purpose + "\"[^{}]*\\}"))
+                {
+                    var m = Regex.Match(o.Value, "\"Uri\"\\s*:\\s*\"([^\"]+)\"");
+                    if (!m.Success) continue;
+                    string s = m.Groups[1].Value.Replace("\\/", "/");
+                    if (s.StartsWith("//")) s = "https:" + s;
+                    Uri u;
+                    if (Uri.TryCreate(s, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host.EndsWith(".microsoft.com", StringComparison.OrdinalIgnoreCase)
+                        || u != null && u.Scheme == "https" && u.Host.EndsWith(".s-microsoft.com", StringComparison.OrdinalIgnoreCase))
+                        return u.GetLeftPart(UriPartial.Path);
+                }
+            return null;
+        }
+
+        static byte[] FromSteam(int id)
+        {
             string url = null;
             try
             {
@@ -74,11 +111,7 @@ namespace TyhyiPK
             catch { }
             byte[] data = null;
             if (url != null) try { data = Fetch(url, 4 << 20); } catch { }
-            if (data == null) data = Fetch("https://cdn.cloudflare.steamstatic.com/steam/apps/" + id + "/header.jpg", 4 << 20);
-            var b = Decode(data);
-            if (b != null)
-                try { Directory.CreateDirectory(CacheDir); File.WriteAllBytes(Path.Combine(CacheDir, id + ".jpg"), data); } catch { }
-            return b;
+            return data ?? Fetch("https://cdn.cloudflare.steamstatic.com/steam/apps/" + id + "/header.jpg", 4 << 20);
         }
 
         // Адреса картинки з відповіді магазину; беремо лише з серверів Steam.
@@ -113,13 +146,13 @@ namespace TyhyiPK
         // Обкладинка, підігнана під розмір (із заповненням, зайве обрізається по краях).
         static Bitmap Sized(GameDef g, int w, int h)
         {
-            string key = g.SteamId + ":" + w + "x" + h;
+            string key = g.ArtKey + ":" + w + "x" + h;
             Bitmap res;
             if (sized.TryGetValue(key, out res)) return res;
             lock (gate)
             {
                 Bitmap src;
-                if (g.SteamId == 0 || !art.TryGetValue(g.SteamId, out src)) return null;
+                if (g.ArtKey == null || !art.TryGetValue(g.ArtKey, out src)) return null;
                 float k = Math.Max(w / (float)src.Width, h / (float)src.Height);
                 float dw = src.Width * k, dh = src.Height * k;
                 res = new Bitmap(w, h);

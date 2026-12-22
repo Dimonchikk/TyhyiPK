@@ -23,6 +23,8 @@ namespace TyhyiPK
         public string[][] Advice;                    // рядки «налаштування|низькі|середні|трохи високі|високі»
         public string Why;                           // чому лише поради
         public int SteamId;                          // номер гри в Steam — для обкладинки (GameArt.cs)
+        public string StoreId;                       // номер у Microsoft Store — для обкладинки ігор, яких немає в Steam
+        public string ArtKey { get { return SteamId > 0 ? SteamId.ToString() : StoreId; } }
         public string[] SteamExe;                    // шлях до .exe у steamapps\common — для значка
         public string Epic;                          // частина назви в Epic Games Launcher — для значка
         public Func<string> OtherExe;                // інші місця встановлення
@@ -61,6 +63,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "fortnite", Name = "Fortnite", Procs = new[] { "FortniteClient-Win64-Shipping", "FortniteLauncher" }, Esport = true,
+                StoreId = "BT5P2X999VH2",
                 Epic = "Fortnite",
                 Files = () => Existing(Path.Combine(Local, "FortniteGame\\Saved\\Config\\WindowsClient\\GameUserSettings.ini")),
                 Apply = Unreal,
@@ -89,6 +92,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "minecraft", Name = "Minecraft", Procs = new[] { "javaw" },
+                StoreId = "9NXP44L49SHJ",
                 Files = () => Existing(Path.Combine(Roaming, ".minecraft\\options.txt")),
                 Apply = (t, l) => Colon(t, new Dictionary<string, string[]>
                 {
@@ -104,6 +108,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "roblox", Name = "Roblox", Procs = new[] { "RobloxPlayerBeta" },
+                StoreId = "9NBLGGGZM6WM",
                 OtherExe = () => LatestIn(Path.Combine(Local, "Roblox\\Versions"), "RobloxPlayerBeta.exe"),
                 Files = () => Glob(Path.Combine(Local, "Roblox"), "GlobalBasicSettings_*.xml"),
                 Apply = (t, l) =>
@@ -116,6 +121,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "valorant", Name = "Valorant", Procs = new[] { "VALORANT-Win64-Shipping" }, Esport = true,
+                StoreId = "9NKCCHCFTHV2",
                 OtherExe = () => FirstExisting("C:\\Riot Games\\VALORANT\\live\\VALORANT.exe", "D:\\Riot Games\\VALORANT\\live\\VALORANT.exe"),
                 Why = "Valorant зберігає налаштування на серверах Riot і перезаписує файли — виставити треба в самій грі.",
                 Advice = new[]
@@ -145,6 +151,7 @@ namespace TyhyiPK
             new GameDef
             {
                 Key = "lol", Name = "League of Legends", Procs = new[] { "League of Legends" }, Esport = true,
+                StoreId = "9PB301R051CQ",
                 OtherExe = () => FirstExisting("C:\\Riot Games\\League of Legends\\LeagueClient.exe", "D:\\Riot Games\\League of Legends\\LeagueClient.exe"),
                 Why = "League of Legends синхронізує налаштування з акаунтом Riot — виставити треба в самій грі (Esc → Відео).",
                 Advice = new[]
