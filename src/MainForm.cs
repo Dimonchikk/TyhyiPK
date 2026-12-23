@@ -345,6 +345,7 @@ namespace TyhyiPK
             BuildHome();
             BuildAgent();
             BuildGameTune();
+            BuildUninstall();
             SetupNavSubs();
 
             // ── Значок біля годинника ──

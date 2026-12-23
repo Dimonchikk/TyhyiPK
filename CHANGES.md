@@ -2,6 +2,12 @@
 
 Кожна версія — окремий розділ «## номер». Текст розділу стає описом релізу на GitHub і дописом у Telegram-каналі.
 
+## 5.9
+- «Програми → Видалення»: нова сторінка, яка прибирає програму разом із залишками. «Видалити» запускає її власний деінсталятор, а потім шукає забуті папки, ярлики й записи реєстру.
+- «Примусово» — для програм, які зависли або мають зламаний деінсталятор. Перед видаленням видно весь список, зайве можна зняти.
+- Папки йдуть у Кошик, записи реєстру спершу зберігаються у файл. Системні компоненти в списку не показуються, драйвери примусово не видаляються.
+- Пошук оновлень більше не плутає релізи для Windows і для Mac.
+
 ## 5.8
 - «Ігри → Графіка»: тепер 50 популярних ігор замість 15. Додано, зокрема, Marvel Rivals, THE FINALS, ARC Raiders, Battlefield 6, Rainbow Six Siege, Overwatch, S.T.A.L.K.E.R. 2, Escape from Tarkov, Red Dead Redemption 2, The Witcher 3, Elden Ring, Baldur's Gate 3, Hogwarts Legacy, Palworld, Forza Horizon 5, Euro Truck Simulator 2.
 - Програма вміє сама налаштовувати вже 16 ігор. Нові: Marvel Rivals, THE FINALS, ARC Raiders, Dead by Daylight, Palworld, Satisfactory, Hogwarts Legacy, Ready or Not, Clair Obscur: Expedition 33 і Squad. Для решти — поради, що виставити в меню гри.

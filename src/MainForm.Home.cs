@@ -167,6 +167,7 @@ namespace TyhyiPK
             autorunView = View(secPages[3]);
             gamesView = View(gamesSec);
             pageGfx = View(gfxSec);
+            uninstView = View(uninstSec);
 
             // Розділ → підрозділи (як у боковому меню): назви, сторінки й підписи під заголовком.
             nav.Subs = new[]
@@ -174,7 +175,7 @@ namespace TyhyiPK
                 new[] { "Зведення", "Тест режимів", "Звіт про ПК" },
                 null,
                 sensNames.ToArray(),
-                new[] { "Запущені", "Автозапуск" },
+                new[] { "Запущені", "Автозапуск", "Видалення" },
                 new[] { "Графіка", "Статистика" },
                 null,
                 null,
@@ -187,7 +188,7 @@ namespace TyhyiPK
                 new[] { pageModes, testView, svcPages[7] },
                 new[] { pageAgent },
                 sensViews.ToArray(),
-                new[] { pageProcs, autorunView },
+                new[] { pageProcs, autorunView, uninstView },
                 new[] { pageGfx, gamesView },
                 new[] { pageAuto },
                 new[] { pageEnergy },
@@ -203,7 +204,7 @@ namespace TyhyiPK
                 new[] { "Твій комп'ютер з першого погляду.", "Що дає «Тихий» режим саме на твоєму ПК.", "Одна картинка про ПК, щоб попросити допомоги." },
                 null,
                 sensSubs.ToArray(),
-                new[] { "Що працює зараз.", "Що стартує разом з Windows." },
+                new[] { "Що працює зараз.", "Що стартує разом з Windows.", "Прибирає програму разом із залишками." },
                 new[] { "Пресети графіки й автоналаштування для 50 ігор.", "Яка гра найбільше гріє ПК." },
                 null,
                 null,
@@ -222,6 +223,7 @@ namespace TyhyiPK
             heroTest = AddHero(testView, "Тест ще не проводився.", "Дізнайся, наскільки «Тихий» режим холодніший на твоєму ПК.", "gauge");
             heroProcs = AddHero(pageProcs, "Програми, що працюють зараз.", "", "apps");
             heroAutorun = AddHero(autorunView, "Автозапуск.", "Читаю список…", "apps");
+            heroUninst = AddHero(uninstView, "Читаю список програм…", "", "apps");
             heroRules = AddHero(pageAuto, "Автоматика.", "", "auto");
             heroGfx = AddHero(pageGfx, "Графіка ігор під твій ПК.", "Читаю, яка в тебе відеокарта…", "game");
             heroGames = AddHero(gamesView, "Ігор ще не було.", "Пограй — і тут з'явиться, яка гра найбільше гріє ПК.", "game");

@@ -219,6 +219,15 @@ namespace TyhyiPK
             return r == 0 && !op.fAnyOperationsAborted && !list.Any(File.Exists);
         }
 
+        // Папка або файл — у Кошик. Якщо в Кошик не вміщається, Windows сама спитає, чи видаляти назавжди (0x4000).
+        public static bool Recycle(string path)
+        {
+            if (!File.Exists(path) && !Directory.Exists(path)) return true;
+            var op = new SHFILEOPSTRUCT { wFunc = 3, pFrom = path + "\0\0", fFlags = 0x0040 | 0x0010 | 0x0400 | 0x4000 };
+            int r = SHFileOperation(ref op);
+            return r == 0 && !op.fAnyOperationsAborted && !File.Exists(path) && !Directory.Exists(path);
+        }
+
         public static void Forget() { lock (gate) { cache = null; } }
     }
 }

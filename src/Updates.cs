@@ -14,8 +14,8 @@ namespace TyhyiPK
     static class Updates
     {
         public const string Repo = "Dimonchikk/TyhyiPK";
-        public const string Download = "https://github.com/" + Repo + "/releases/latest/download/Tykhyi-PK-setup.exe";
-        public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
+        public static string Download { get { string v = Settings.Get("UpdateLatest", ""); return "https://github.com/" + Repo + "/releases/download/v" + (v == "" ? AppVersion.Text : v) + "/Tykhyi-PK-setup.exe"; } }
+        public const string ReleasesPage = "https://github.com/" + Repo + "/releases";
         public const string Telegram = "https://t.me/tyhyi_pk";   // канал з оновленнями
         static readonly TimeSpan Every = TimeSpan.FromMinutes(55);   // сама перевіряє щогодини (і одразу після запуску)
 
@@ -71,7 +71,7 @@ namespace TyhyiPK
             try
             {
                 try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2
-                var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/" + Repo + "/releases/latest");
+                var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/" + Repo + "/releases?per_page=30");
                 req.UserAgent = "TyhyiPK/" + AppVersion.Text;
                 req.Accept = "application/vnd.github+json";
                 req.Timeout = 15000;
@@ -80,16 +80,35 @@ namespace TyhyiPK
                 using (var sr = new StreamReader(resp.GetResponseStream()))
                 {
                     string json = sr.ReadToEnd();
-                    var m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"[vV]?([0-9]+(?:\\.[0-9]+)*)\"");
-                    if (!m.Success) return null;
-                    // Контрольна сума інсталятора, яку рахує сам GitHub, — щоб перевірити завантажений файл.
-                    var n = Regex.Match(json, "\"name\"\\s*:\\s*\"Tykhyi-PK-setup\\.exe\"");
-                    var d = n.Success ? Regex.Match(json.Substring(n.Index, Math.Min(6000, json.Length - n.Index)), "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"") : Match.Empty;
-                    Settings.Set("UpdateDigest", d.Success ? m.Groups[1].Value + ":" + d.Groups[1].Value.ToLowerInvariant() : "");
-                    return m.Groups[1].Value;
+                    string digest, best = Pick(json, out digest);
+                    if (best == null) return null;
+                    Settings.Set("UpdateDigest", digest != "" ? best + ":" + digest : "");
+                    return best;
                 }
             }
             catch { return null; }
+        }
+
+        // Найновіший реліз саме для Windows. У тому ж репозиторії є релізи для Mac (mac-1.0…), тому на позначку «Latest» не зважаємо.
+        // Контрольну суму інсталятора рахує сам GitHub — за нею перевіряється завантажений файл.
+        public static string Pick(string json, out string digest)
+        {
+            digest = "";
+            string best = null;
+            var tags = Regex.Matches(json, "(?<!\\\\)\"tag_name\"\\s*:\\s*\"([^\"]*)\"");
+            for (int i = 0; i < tags.Count; i++)
+            {
+                var v = Regex.Match(tags[i].Groups[1].Value, "^[vV]?([0-9]+(?:\\.[0-9]+)*)$");
+                if (!v.Success) continue;
+                string part = json.Substring(tags[i].Index, (i + 1 < tags.Count ? tags[i + 1].Index : json.Length) - tags[i].Index);
+                if (!Regex.IsMatch(part, "\"draft\"\\s*:\\s*false") || !Regex.IsMatch(part, "\"prerelease\"\\s*:\\s*false")) continue;
+                var n = Regex.Match(part, "\"name\"\\s*:\\s*\"Tykhyi-PK-setup\\.exe\"");
+                if (!n.Success || best != null && !Newer(v.Groups[1].Value, best)) continue;
+                best = v.Groups[1].Value;
+                var d = Regex.Match(part.Substring(n.Index, Math.Min(6000, part.Length - n.Index)), "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"");
+                digest = d.Success ? d.Groups[1].Value.ToLowerInvariant() : "";
+            }
+            return best;
         }
 
         // Чи пора перевіряти (раз на ~добу).

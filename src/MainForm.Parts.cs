@@ -148,6 +148,7 @@ namespace TyhyiPK
             lblSub.Text = hasSubs && viewSubs[i] != null ? viewSubs[i][k] : NavSubs[i];
             if (show == pageProcs) { UpdateProcs(); procTimer.Interval = 1000; }
             if (show == autorunView) ReloadAutoruns();
+            if (show == uninstView) OnUninstShown();
             if (show == pageEnergy) RefreshEnergy();
             if (i == SecSens) RefreshHealth();
             if (i == SecSens && k == sensDust) RefreshAdvice();
