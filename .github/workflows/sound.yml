@@ -1,0 +1,31 @@
+name: Перевірка звуку
+on:
+  push:
+    branches: [sound-test]
+permissions:
+  contents: read
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Зібрати
+        shell: powershell
+        run: ./src/build.ps1
+      - name: Без мікрофона
+        shell: powershell
+        run: |
+          $o = "$env:TEMP\n0.txt"; Start-Process src\TyhyiPK.exe -ArgumentList '/noisetest',$o -Wait; Get-Content $o -Encoding UTF8
+      - uses: LABSN/sound-ci-helpers@v1
+      - name: З віртуальним мікрофоном і тоном 1 кГц
+        shell: powershell
+        run: |
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone" /v Value /t REG_SZ /d Allow /f
+          $r=48000; $n=$r*20; $ms=New-Object IO.MemoryStream; $w=New-Object IO.BinaryWriter $ms
+          $w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36+$n*2)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]$r); $w.Write([int]($r*2)); $w.Write([int16]2); $w.Write([int16]16); $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]($n*2))
+          for($i=0;$i -lt $n;$i++){ $w.Write([int16](3276.8*[Math]::Sin(2*[Math]::PI*1000*$i/$r))) }
+          [IO.File]::WriteAllBytes("$env:TEMP\t.wav",$ms.ToArray())
+          Get-CimInstance Win32_SoundDevice | ft Name,Status
+          $p=New-Object Media.SoundPlayer "$env:TEMP\t.wav"; $p.PlayLooping(); Start-Sleep 2
+          $o = "$env:TEMP\n1.txt"; Start-Process src\TyhyiPK.exe -ArgumentList '/noisetest',$o -Wait; Get-Content $o -Encoding UTF8
+          $p.Stop()
