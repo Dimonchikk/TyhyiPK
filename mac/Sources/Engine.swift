@@ -343,7 +343,7 @@ final class Engine: ObservableObject {
         if Date().timeIntervalSince(lastSave) > 60 { save() }
     }
     private func note(_ b: BatteryInfo, _ h: Double, _ day: String) {
-        if let l = bat.last, h - l.health > 12 || (l.cycles > 30 && b.cycles < l.cycles / 2) { bat = [] }      // поставили нову батарею
+        if let l = bat.last, h - l.health > 12 || (l.cycles > 30 && b.cycles < l.cycles / 2) { bat = []; Prefs.d.set(day, forKey: "BatReplaced") }      // поставили нову батарею
         if bat.last?.day == day { bat[bat.count - 1] = BatPoint(day: day, health: h, cycles: b.cycles, design: b.designMah) }
         else { bat.append(BatPoint(day: day, health: h, cycles: b.cycles, design: b.designMah)) }
     }

@@ -410,34 +410,6 @@ struct SensorsPage: View {
     var fans: String { e.s.fans.isEmpty ? "обертів вентилятора не видно" : "вентилятор " + e.s.fans.map { $0 < 1 ? "стоїть" : "\(Int($0))" }.joined(separator: " і ") + (e.s.fans.contains { $0 >= 1 } ? " об/хв" : "") }
 }
 
-struct BatteryPage: View {
-    @EnvironmentObject var e: Engine
-    var body: some View {
-        VStack(spacing: 16) {
-            if let b = e.s.battery {
-                let h = b.health ?? 100
-                Hero(icon: "battery.100", color: h >= 80 ? C.hex(0x248A3D) : C.hex(0xD9730D), title: b.health == nil ? "Батарея працює" : h >= 90 ? "Батарея в гарному стані" : h >= 80 ? "Батарея трохи зношена" : "Батарею варто замінити",
-                     sub: b.health.map { "Зараз вона тримає \(Int($0.rounded()))% від заводської ємності." } ?? "Максимальної ємності macOS поки не показує.")
-                Cols {
-                    Card("Зараз") {
-                        Stats([Stat("Заряд", "\(b.percent)%"), Stat(b.charging ? "До повного" : "Вистачить", b.minutes.map { F.time(Double($0) * 60) } ?? (b.plugged ? "від мережі" : "рахую")), Stat("Споживання", b.plugged ? "—" : F.watt(b.watts))])
-                        Bar(value: Double(b.percent) / 100, color: b.percent <= 20 ? C.red : C.green).frame(height: 8).padding(.top, 14)
-                    }
-                    Card("Здоров'я") { Stats([Stat("Макс. ємність", F.pct(b.health)), Stat("Цикли", "\(b.cycles)"), Stat("Температура", F.deg(b.temp))]); if b.fullMah > 0 && b.designMah > 0 { Text(verbatim: "\(b.fullMah) з \(b.designMah) мА·год").t(12, .regular, C.ink2).padding(.top, 10) } }
-                }
-                Card("Як зношується батарея", "максимальна ємність з часом") {
-                    if let f = e.bat.first.flatMap({ F.date($0.day) }), let l = e.bat.last.flatMap({ F.date($0.day) }), l.timeIntervalSince(f) >= 14 * 86400 {
-                        let span = l.timeIntervalSince(f), lo = min(80, ((e.bat.map { $0.health }.min()! - 3) / 5).rounded(.down) * 5)
-                        Chart(lines: [(e.bat.compactMap { p in F.date(p.day).map { ($0.timeIntervalSince(f) / span, p.health) } }, C.green)], lo: lo, hi: 100, unit: "%").frame(height: 150)
-                        let year = (e.bat.first!.health - e.bat.last!.health) / span * 365 * 86400
-                        Text(year < 0.5 ? "Помітного зносу не видно." : "Втрачає приблизно \(F.n(year, 1))% за рік. " + (h > 80 ? "До 80% лишилось близько \(F.n(max(0.1, (h - 80) / year), 1)) року." : "Ємність уже нижча за 80%.")).t(13, .regular, C.ink2).padding(.top, 8)
-                    } else { Text("Запам'ятовую ємність щодня. Графік з'явиться, коли збереться два тижні даних.").t(13, .regular, C.ink2) }
-                }
-            }
-        }
-    }
-}
-
 struct DisksPage: View {
     @State private var list: [DiskInfo]?
     var body: some View {

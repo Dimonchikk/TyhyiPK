@@ -221,6 +221,7 @@ struct Chart: View {
     var lo: Double, hi: Double, unit: String
     var step: Double? = nil                           // крок сітки; без нього — три лінії
     var x: [String] = []                              // підписи під графіком, зліва направо
+    var dot = false                                   // крапка на останньому значенні
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 36, h = g.size.height - (x.isEmpty ? 8 : 28)
@@ -234,6 +235,7 @@ struct Chart: View {
                 ForEach(0..<lines.count, id: \.self) { n in
                     if lines[n].0.count > 1 { area(lines[n].0, w, h).fill(lines[n].1.opacity(0.16)) }
                     path(lines[n].0, w, h).stroke(lines[n].1, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    if dot, let q = lines[n].0.last { Circle().fill(lines[n].1).frame(width: 9, height: 9).position(pt(q, w, h)) }
                 }
                 if !x.isEmpty {
                     HStack(spacing: 0) { ForEach(0..<x.count, id: \.self) { i in Text(x[i]).t(11, .regular, C.ink2); if i < x.count - 1 { Spacer(minLength: 4) } } }

@@ -10,6 +10,7 @@ struct BatteryInfo: Equatable {
     var designMah = 0, fullMah = 0
     var charging = false, plugged = false
     var watts: Double?           // споживання, коли працює від батареї
+    var into: Double?            // потужність заряджання
     var temp: Double?
     var minutes: Int?            // скільки лишилось до розряду або до повного
 }
@@ -293,6 +294,7 @@ final class Sampler {
         if let v = i("Voltage"), let a = (d["InstantAmperage"] ?? d["Amperage"]) as? NSNumber {
             let amp = Double(a.int64Value)
             if !b.plugged, amp < 0, amp > -30000 { b.watts = Double(v) * -amp / 1e6 }
+            if b.plugged, amp > 0, amp < 30000 { b.into = Double(v) * amp / 1e6 }
         }
         if let m = i("TimeRemaining"), m > 0, m < 6000 { b.minutes = m }
         return b
