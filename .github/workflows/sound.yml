@@ -29,3 +29,13 @@ jobs:
           $p=New-Object Media.SoundPlayer "$env:TEMP\t.wav"; $p.PlayLooping(); Start-Sleep 2
           $o = "$env:TEMP\n1.txt"; Start-Process src\TyhyiPK.exe -ArgumentList '/noisetest',$o -Wait; Get-Content $o -Encoding UTF8
           $p.Stop()
+      - name: Ціле порівняння режимів
+        shell: powershell
+        run: |
+          $env:OUT="$env:TEMP\cmp"; mkdir $env:OUT | Out-Null
+          copy t\Auto.cs src\; cd src
+          $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /define:LINUXTEST /codepage:65001 /utf8output /out:Auto.exe /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Xml.dll (Get-ChildItem *.cs | % Name) | Select-String error
+          $p=Start-Process .\Auto.exe -PassThru; if(!$p.WaitForExit(240000)){ "HANG"; $p.Kill() }
+          Get-Content $env:OUT\log.txt -Encoding UTF8
+          foreach($f in 'a','b','c'){ if(Test-Path "$env:OUT\$f.png"){ "SHOT $f.png"; $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:OUT\$f.png")); for($i=0;$i -lt $b.Length;$i+=3000){ "B64 " + $b.Substring($i,[Math]::Min(3000,$b.Length-$i)) } } }
