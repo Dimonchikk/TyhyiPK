@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-enum Stores { static let test = ModeTest(), helper = Helper(), speed = SpeedTest() }
+enum Stores { static let test = ModeTest(), helper = Helper(), speed = SpeedTest(), noise = Noise() }
 
 // ── Захист ──
 struct GuardPage: View {
@@ -266,7 +266,7 @@ final class Nav: ObservableObject {
     static let notes = ["Твій Mac з першого погляду.", "Спитай, що з Mac, відповім простими словами.", "Температури, батарея й диски.", "Що працює, що стартує разом із Mac і що пора видалити.", "Графіка під твій Mac і яка гра найбільше гріє.", "Налаштуй один раз, далі все саме.", "Скільки споживає Mac і скільки це коштує.", "Захист macOS, майнери й мережа.", "Очищення, перевірка диска, збої та інтернет.", "Запуск, оновлення, вигляд і дані."]
     static func subs(_ i: Int) -> [String] {
         switch i {
-        case 0: return ["Зведення", "Тест режимів", "Звіт"]
+        case 0: return ["Зведення", "Тест режимів", "Шумомір", "Звіт"]
         case 2: return ["Показники", "Батарея", "Диски", "Охолодження"]
         case 3: return ["Запущені", "Автозапуск", "Видалення"]
         case 4: return ["Графіка", "Статистика"]
@@ -353,6 +353,7 @@ struct Root: View {
         switch (nav.sec, nav.sub) {
         case (0, 0): HomePage()
         case (0, 1): TestPage()
+        case (0, 2): NoisePage()
         case (0, _): ReportPage()
         case (2, 0): SensorsPage()
         case (2, 1): BatteryPage()
@@ -456,7 +457,7 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
         Engine.shared.fast = true
         Windows.dock(true)
     }
-    func windowWillClose(_ n: Notification) { Engine.shared.fast = false; NSApp.setActivationPolicy(.accessory) }
+    func windowWillClose(_ n: Notification) { Stores.noise.stop(); Engine.shared.fast = false; NSApp.setActivationPolicy(.accessory) }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(); return true }
     func applicationDidBecomeActive(_ n: Notification) { if !App.demo, win != nil, !win.isVisible, !win.isMiniaturized { show() } }
 
@@ -523,7 +524,7 @@ enum Shots {
         var jobs: [(Look, Int, Int, CGFloat)] = []
         for s in 0..<Nav.secs.count { for u in 0..<max(1, Nav.subs(s).count) { jobs.append((.light, s, u, 960)) } }
         for l in [Look.dark, .glass] { for s in [0, 1, 2, 8] { jobs.append((l, s, 0, 960)) } }
-        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400)); jobs.append((.glass, 2, 1, 1400)); jobs.append((.dark, 2, 1, 960))
+        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400)); jobs.append((.glass, 2, 1, 1400)); jobs.append((.dark, 2, 1, 960)); jobs.append((.light, 0, 2, 1400)); jobs.append((.dark, 0, 2, 1400)); jobs.append((.glass, 0, 2, 960)); Stores.noise.demo()
         func save(_ v: NSView, _ name: String, wait: Bool) {
             let x = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
             x.appearance = NSAppearance(named: .aqua); x.contentView = v; x.orderFrontRegardless()
@@ -582,7 +583,7 @@ enum Main {
     }
     /// Перевірка справжнього збору даних у терміналі.
     static func probe() {
-        Wear.test()
+        Wear.test(); Ear.test()
         let s = Sampler(); _ = s.sample(); Thread.sleep(forTimeInterval: 1); let x = s.sample()
         Quiet.detect()
         print("model \(Machine.model) chip \(Machine.chip) \(Machine.os) laptop \(Machine.laptop)")

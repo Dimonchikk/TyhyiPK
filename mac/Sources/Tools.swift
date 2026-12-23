@@ -665,7 +665,7 @@ final class ModeTest: ObservableObject {
     @Published var quiet: R?
     @Published var error: String?
     func start(_ e: Engine) {
-        guard step == nil, !App.demo else { return }
+        guard step == nil, Stores.noise.step == nil, !App.demo else { return }
         guard Quiet.low, Quiet.ready else { error = Quiet.low ? "Спершу дозволь перемикати режими на «Зведенні»." : "На цьому Mac немає режиму малого споживання, порівнювати нічого."; return }
         error = nil; normal = nil; quiet = nil; step = "Починаю…"
         let before = Quiet.current()

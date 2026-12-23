@@ -24,7 +24,7 @@ final class Updater: ObservableObject {
 
     func tick(_ e: Engine) {
         if Prefs.bool("UpdateCheck", true), Date().timeIntervalSince(last) > 3300, state != .loading, state != .installing { check(quiet: true) }
-        guard Prefs.bool("UpdateAuto", true), state == .found, asset != nil, let v = version, v != tried, canReplace else { return }
+        guard Prefs.bool("UpdateAuto", true), state == .found, asset != nil, Stores.noise.step == nil, Stores.test.step == nil, let v = version, v != tried, canReplace else { return }
         // Одразу після запуску або коли Mac 3 хвилини ніхто не чіпає і гра не запущена.
         let any = CGEventType(rawValue: ~0)!
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
