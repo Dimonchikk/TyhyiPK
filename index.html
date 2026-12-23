@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+<script>
+// Пристрій визначається ще до показу сторінки: Mac бачить сторінку для Mac, решта — для Windows.
+// Посилання на конкретну сторінку: ?mac або ?windows (і старе #mac).
+(function (d) {
+  var n = navigator, p = ((n.userAgentData && n.userAgentData.platform) || n.platform || "") + " " + n.userAgent;
+  var ipad = /Mac/i.test(p) && n.maxTouchPoints > 1, ios = ipad || /iPhone|iPad|iPod/i.test(p);
+  var q = location.search.slice(1).split("&");
+  var os = q.indexOf("mac") >= 0 || location.hash === "#mac" ? "mac" : q.indexOf("windows") >= 0 ? "win" : ios || /Mac/i.test(p) ? "mac" : "win";
+  d.setAttribute("data-os", os);
+  if (ios || /Android|Mobile/i.test(p)) d.setAttribute("data-phone", "");
+})(document.documentElement);
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Тихий ПК — менше шуму, більше спокою</title>
@@ -156,6 +168,20 @@ h2{font-size:clamp(32px,4.4vw,48px);line-height:1.08;letter-spacing:-.02em;font-
 .macsoon:hover{text-decoration:underline}
 .maccta{display:flex;justify-content:center;margin-top:26px}
 .cta{flex-wrap:wrap}
+/* сторінка для Windows (.w) і для Mac (.m): видно лише одну */
+html:not([data-os="mac"]) .m,html[data-os="mac"] .w{display:none!important}
+.os{display:inline-flex;gap:2px;margin-bottom:22px;background:var(--side);border:1px solid var(--line);border-radius:999px;padding:4px}
+.os button{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--ink2);font:inherit;font-size:15px;padding:8px 20px;border-radius:999px;cursor:pointer}
+.os button svg{width:15px;height:15px}
+.os button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.other{border:0;background:none;padding:0;font:inherit;color:var(--blue);cursor:pointer}
+.other:hover{text-decoration:underline}
+.phone{display:none}
+html[data-phone] .phone{display:block;max-width:460px;margin:22px auto 0;color:var(--ink2);font-size:15px}
+.bar .dots{display:flex;gap:7px}
+.bar .dots i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.bar .dots i:nth-child(2){background:#febc2e}
+.bar .dots i:nth-child(3){background:#28c840}
 kbd{font-family:inherit;font-size:13px;background:var(--side);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink)}
 
 /* питання */
@@ -222,7 +248,7 @@ footer a{color:var(--ink2)}
     <a class="brand" href="#top"><svg viewBox="0 0 100 100"><use href="#fan"/></svg>Тихий ПК</a>
     <nav class="links">
       <a href="#features">Можливості</a>
-      <a href="#video">Відео</a>
+      <a class="w" href="#video">Відео</a>
       <a href="#gallery">Знімки</a>
       <a href="#install">Встановлення</a>
       <a href="#faq">Питання</a>
@@ -241,22 +267,30 @@ footer a{color:var(--ink2)}
 
     <!-- ===== головне ===== -->
     <div class="hero">
+      <div><div class="os" role="group" aria-label="Версія програми">
+        <button data-os-set="win" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>Windows</button>
+        <button data-os-set="mac" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5" width="15" height="11" rx="1.6"/><path d="M2 19.5h20"/></svg>Mac</button>
+      </div></div>
       <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#fan"/></svg>
-      <div class="eyebrow"><i></i>Windows <span class="ver">3.0</span> · Mac <span class="macver">1.0</span></div>
       <h1>Тихий ПК</h1>
       <div class="tag">Менше шуму. Більше спокою.</div>
-      <p class="lead">Одна кнопка — і процесор з відеокартою працюють тихіше й холодніше. А ще датчики, автоматика, підрахунок енергії, захист і сервіс — в одному гарному вікні.</p>
+      <p class="lead m">Одна кнопка, і Mac працює тихіше й холодніше. А ще датчики, батарея, автоматика, енергія, захист і очищення в одному вікні.</p>
+      <p class="lead w">Одна кнопка — і процесор з відеокартою працюють тихіше й холодніше. А ще датчики, автоматика, підрахунок енергії, захист і сервіс — в одному гарному вікні.</p>
       <div class="cta">
-        <a class="btn primary dl" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Windows <span class="ver">3.0</span></a>
-        <a class="btn primary dlmac" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.0/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Mac <span class="macver">1.0</span></a>
+        <a class="btn primary dl w" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Windows <span class="ver">5.9</span></a>
+        <a class="btn primary dlmac m" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.3/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Mac <span class="macver">1.3</span></a>
         <a class="btn ghost" href="#features">Що вміє →</a>
       </div>
-      <div class="meta">Один інсталятор · без акаунтів · українською</div>
-      <div class="meta"><a class="macsoon" href="#mac">Як встановити на Mac →</a></div>
+      <p class="phone">«Тихий ПК» ставиться на комп'ютер. Відкрий цей сайт на своєму Mac або ПК з Windows.</p>
+      <div class="meta w">Windows 10 і 11 · один інсталятор · без акаунтів · українською</div>
+      <div class="meta m">macOS 11 або новіша · Intel та M1 і новіші · без акаунтів · українською</div>
+      <div class="meta w">Маєш Mac? <button class="other" data-os-set="mac">Версія для Mac</button></div>
+      <div class="meta m">Маєш ПК? <button class="other" data-os-set="win">Версія для Windows</button> · <a href="#install">Як встановити</a></div>
 
       <div class="shot">
-        <div class="bar"><span>Тихий ПК</span><span class="ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
-        <img id="heroShot" class="themed" data-shot="home" src="screenshots/home.png" width="800" height="692" alt="Головне вікно програми Тихий ПК: огляд, режими процесора й відеокарти, стан ПК">
+        <div class="bar w"><span>Тихий ПК</span><span class="ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
+        <div class="bar m"><span class="dots"><i></i><i></i><i></i></span><span>Тихий ПК</span><span></span></div>
+        <img id="heroShot" class="themed" data-shot="home" data-mac="mac-home" src="screenshots/home.png" width="800" height="692" alt="Головне вікно програми Тихий ПК: огляд, режими й показники">
       </div>
     </div>
 
@@ -264,17 +298,31 @@ footer a{color:var(--ink2)}
     <section id="features" class="reveal">
       <div class="head">
         <h2>Тиша — одним натиском.</h2>
-        <p>П'ять режимів для процесора й відеокарти. Вибери, як має звучати твій ПК, — решту програма зробить сама.</p>
+        <p class="m">П'ять режимів. Вибери, як має працювати твій Mac, решту програма зробить сама.</p>
+        <p class="w">П'ять режимів для процесора й відеокарти. Вибери, як має звучати твій ПК, — решту програма зробить сама.</p>
       </div>
       <div class="wide">
         <div class="txt">
+<div class="w">
           <h3>Від «Дуже тихого» до «Супер».</h3>
           <p>Тихі режими обмежують турбо-частоти й ліміт потужності відеокарти — кулери крутяться повільніше, а температура падає. Коли треба швидкість — один клік, і повна сила повертається.</p>
           <div class="modes"><span>Дуже тихий</span><span>Тихий</span><span class="on">Звичайний</span><span>Прискорений</span><span>Супер</span></div>
+          </div>
+          <div class="m">
+          <h3>Від «Дуже тихого» до «ШІ».</h3>
+          <p>Тихі режими вмикають економне живлення macOS: процесор не розганяється до максимуму, тому Mac холодніший. «Еко» береже заряд, коли немає світла, а «ШІ» дає повну потужність локальним моделям.</p>
+          <div class="modes"><span>Дуже тихий</span><span class="on">Тихий</span><span>Звичайний</span><span>Еко</span><span>ШІ</span></div>
+          </div>
         </div>
-        <div class="pic"><img class="themed" data-shot="sens" src="screenshots/sens.png" alt="Сторінка Показники: температури, навантаження, споживання та графік за 10 хвилин"></div>
+        <div class="pic"><img class="themed" data-shot="sens" data-mac="mac-sens" src="screenshots/sens.png" alt="Сторінка Показники: температури, навантаження, споживання та графік за 10 хвилин"></div>
       </div>
-      <div class="stats">
+      <div class="stats m">
+        <div class="stat"><b>5</b><span>режимів роботи Mac</span></div>
+        <div class="stat"><b>10</b><span>розділів в одному вікні</span></div>
+        <div class="stat"><b>14 днів</b><span>графік енергії</span></div>
+        <div class="stat"><b>₴</b><span>скільки коштує електрика</span></div>
+      </div>
+      <div class="stats w">
         <div class="stat"><b>5</b><span>режимів для процесора й відеокарти</span></div>
         <div class="stat"><b>7</b><span>розділів в одному вікні</span></div>
         <div class="stat"><b>30 днів</b><span>графік енергії на великому екрані</span></div>
@@ -288,7 +336,21 @@ footer a{color:var(--ink2)}
         <h2>Усе, що треба. Нічого зайвого.</h2>
         <p>Кожен розділ — окрема сторінка з підказкою зверху: що зараз відбувається і що з цим робити.</p>
       </div>
-      <div class="grid">
+      <div class="grid m">
+        <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div><h3>Датчики</h3><p>Температура, навантаження процесора й відеоядер, пам'ять, споживання у ватах і графік за останні 10 хвилин.</p></div>
+        <div class="card" style="--c:var(--green)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3" stroke-linecap="round"/><rect x="5.5" y="9.5" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg></div><h3>Батарея й диски</h3><p>Ємність, цикли й температура батареї. Стан, місце та швидкість дисків.</p></div>
+        <div class="card" style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6L7.3 17.3l-1.6.7L5 19.6l-.7-1.6L2.7 17.3l1.6-.7z"/></svg></div><h3>Автоматика</h3><p>Гра, батарея, ніч чи ШІ-модель: потрібний режим вмикається сам. При перегріві Mac переходить у «Тихий».</p></div>
+        <div class="card" style="--c:var(--orange)"><div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Енергія</h3><p>Скільки електрики взяв Mac сьогодні й за місяць, прогноз і сума в гривнях за твоїм тарифом.</p></div>
+        <div class="card" style="--c:var(--red)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg></div><h3>Очищення</h3><p>Кеш, журнали, старі архіви, медіа Telegram та інше. Перед очищенням видно, що саме прибереться.</p></div>
+        <div class="card" style="--c:var(--red)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div><h3>Видалення програм</h3><p>Прибирає програму разом із залишками, навіть якщо вона зависла. Усе йде в Кошик.</p></div>
+        <div class="card" style="--c:var(--green)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke-linecap="round"/></svg></div><h3>Захист</h3><p>Перевіряє захист macOS, шукає приховані майнери й показує, які програми ходять в інтернет.</p></div>
+        <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 100 100"><use href="#fan"/></svg></div><h3>Живий значок</h3><p>Вентилятор у рядку меню крутиться швидше, коли Mac навантажений. Поруч можна показати температуру.</p></div>
+        <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></div><h3>Автозапуск і оновлення</h3><p>Перемикачі для програм, що стартують разом із Mac. «Тихий ПК» оновлюється сам.</p></div>
+        <div class="card" style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg></div><h3>Тест режимів</h3><p>Порівнює звичайний і тихий режими: температура, споживання та швидкість.</p></div>
+        <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div><h3>Інтернет</h3><p>Швидкість завантаження й віддачі та пінг, щоб зрозуміти, де гальмує.</p></div>
+        <div class="card" style="--c:var(--ink3)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6M14 3v4h4" stroke-linecap="round"/></svg></div><h3>Звіт про Mac</h3><p>Картинка з характеристиками, батареєю, дисками й захистом. Можна надіслати другу чи майстру.</p></div>
+      </div>
+      <div class="grid w">
         <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div><h3>Датчики</h3><p>Температура процесора й відеокарти, навантаження, споживання у ватах, оберти кулера, пам'ять і графік за останні 10 хвилин.</p></div>
         <div class="card" style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6L7.3 17.3l-1.6.7L5 19.6l-.7-1.6L2.7 17.3l1.6-.7z"/></svg></div><h3>Автоматика</h3><p>Гра запустилась — прискорює. Ніч чи батарея — тихий режим. Перегрів — пригальмовує. А під час завантажень ПК не засне.</p></div>
         <div class="card" style="--c:var(--orange)"><div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Енергія</h3><p>Скільки кіловат-годин з'їв ПК сьогодні й за місяць, прогноз до кінця місяця — і скільки це в гривнях. Режим «Авто» сам враховує плату, пам'ять, диски, вентилятори й ККД блока живлення — цифри як на розумній розетці.</p></div>
@@ -308,7 +370,7 @@ footer a{color:var(--ink2)}
     </section>
 
     <!-- ===== знімки ===== -->
-    <section id="video" class="reveal">
+    <section id="video" class="reveal w">
       <div class="head">
         <h2>Дві хвилини — і все зрозуміло.</h2>
         <p>Коротке відео про кожну вкладку «Тихого ПК».</p>
@@ -325,7 +387,7 @@ footer a{color:var(--ink2)}
         <h2>Подивись зблизька.</h2>
         <p>Світла, темна і прозора тема «Скло», бічне меню з підрозділами — у стилі сучасних систем.</p>
       </div>
-      <div class="tabs" role="tablist" aria-label="Знімки екрана">
+      <div class="tabs w" role="tablist" aria-label="Знімки екрана">
         <button role="tab" data-i="0" aria-selected="true">Огляд</button>
         <button role="tab" data-i="1" aria-selected="false">Показники</button>
         <button role="tab" data-i="2" aria-selected="false">Автоматика</button>
@@ -334,8 +396,16 @@ footer a{color:var(--ink2)}
         <button role="tab" data-i="5" aria-selected="false">Значок</button>
         <button role="tab" data-i="6" aria-selected="false">На весь екран</button>
       </div>
+      <div class="tabs m" role="tablist" aria-label="Знімки екрана">
+        <button role="tab" data-i="0" aria-selected="true">Огляд</button>
+        <button role="tab" data-i="1" aria-selected="false">Датчики</button>
+        <button role="tab" data-i="2" aria-selected="false">Помічник</button>
+        <button role="tab" data-i="3" aria-selected="false">Очищення</button>
+        <button role="tab" data-i="4" aria-selected="false">Енергія</button>
+      </div>
       <div class="shot">
-        <div class="bar"><span>Тихий ПК</span><span class="ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
+        <div class="bar w"><span>Тихий ПК</span><span class="ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
+        <div class="bar m"><span class="dots"><i></i><i></i><i></i></span><span>Тихий ПК</span><span></span></div>
         <img id="galImg" src="screenshots/home.png" width="800" height="692" alt="">
       </div>
       <p class="cap" id="galCap"></p>
@@ -343,6 +413,7 @@ footer a{color:var(--ink2)}
 
     <!-- ===== встановлення ===== -->
     <section id="install" class="reveal">
+      <div class="w">
       <div class="head">
         <h2>Встановлення за хвилину.</h2>
         <p>Один файл. Нічого не треба доставляти вручну.</p>
@@ -356,12 +427,11 @@ footer a{color:var(--ink2)}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/></svg>
         <div>Якщо Windows покаже синє вікно <b>«Windows захистила ваш ПК»</b> — це звичайна перевірка SmartScreen для нових програм без платного підпису. Натисни <b>«Докладніше»</b> → <b>«Все одно виконати»</b>.</div>
       </div>
-    </section>
-
-    <!-- ===== Mac ===== -->
-    <section id="mac" class="reveal">
+      </div>
+      <!-- Mac -->
+      <div class="m" id="mac">
       <div class="head">
-        <h2>Тепер і на Mac.</h2>
+        <h2>Встановлення на Mac.</h2>
         <p>Одна програма для Intel і для Apple Silicon (M1 та новіші). Потрібна macOS 11 або новіша.</p>
       </div>
       <div class="steps">
@@ -369,10 +439,11 @@ footer a{color:var(--ink2)}
         <div class="step"><h3>Дозволь відкрити</h3><p>Першого разу macOS зупинить програму. Зайди в <b>Системні налаштування → Приватність і безпека</b> та натисни <b>«Усе одно відкрити»</b>.</p></div>
         <div class="step"><h3>Обери режим</h3><p>Натисни «Тихий» і один раз введи пароль у вікні macOS: без нього система не дає міняти режим живлення.</p></div>
       </div>
-      <div class="cta maccta"><a class="btn primary dlmac" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.0/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Mac <span class="macver">1.0</span></a></div>
+      <div class="cta maccta"><a class="btn primary dlmac m" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.3/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Mac <span class="macver">1.3</span></a></div>
       <div class="note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/></svg>
-        <div>macOS зупиняє перший запуск, бо програма не має платного підпису Apple. Це перша версія для Mac: якщо щось не працює, напиши в <a class="issues" href="https://github.com/Dimonchikk/TyhyiPK/issues">GitHub</a>.</div>
+        <div>macOS зупиняє перший запуск, бо програма не має платного підпису Apple. Якщо щось не працює, напиши в <a class="issues" href="https://github.com/Dimonchikk/TyhyiPK/issues">GitHub</a>.</div>
+      </div>
       </div>
     </section>
 
@@ -380,25 +451,29 @@ footer a{color:var(--ink2)}
     <section id="faq" class="reveal">
       <div class="head"><h2>Питання й відповіді.</h2></div>
       <div class="faq">
-        <details><summary>Це безпечно для мого ПК?</summary><p>Так. Тихі режими використовують стандартні налаштування живлення Windows і офіційний ліміт потужності відеокарти. Нічого не розганяється понад заводські межі, а режим «Звичайний» повертає все як було до першого запуску програми.</p></details>
-        <details><summary>Антивірус каже, що це вірус. Що робити?</summary><p>Нові програми без платного сертифіката іноді помилково потрапляють під підозру, бо вони змінюють налаштування живлення. Програма не ставить себе в автозапуск без твого дозволу і не ховається. Microsoft перевірив інсталятор і підтвердив: шкідливого коду немає, хибну тривогу прибрано. Якщо Defender однаково щось показав — онови його («Безпека Windows» → «Оновлення захисту») і завантаж файл ще раз.</p></details>
+        <details class="m"><summary>Це безпечно для мого Mac?</summary><p>Так. Тихі режими використовують власне економне живлення macOS, а «Звичайний» повертає все як було. Видалені програми йдуть у Кошик, звідки їх можна повернути.</p></details>
+        <details class="m"><summary>macOS не дає відкрити програму. Що робити?</summary><p>Так буває лише першого разу, бо програма не має платного підпису Apple. Зайди в <b>Системні налаштування → Приватність і безпека</b> і натисни <b>«Усе одно відкрити»</b>.</p></details>
+        <details class="w"><summary>Це безпечно для мого ПК?</summary><p>Так. Тихі режими використовують стандартні налаштування живлення Windows і офіційний ліміт потужності відеокарти. Нічого не розганяється понад заводські межі, а режим «Звичайний» повертає все як було до першого запуску програми.</p></details>
+        <details class="w"><summary>Антивірус каже, що це вірус. Що робити?</summary><p>Нові програми без платного сертифіката іноді помилково потрапляють під підозру, бо вони змінюють налаштування живлення. Програма не ставить себе в автозапуск без твого дозволу і не ховається. Microsoft перевірив інсталятор і підтвердив: шкідливого коду немає, хибну тривогу прибрано. Якщо Defender однаково щось показав — онови його («Безпека Windows» → «Оновлення захисту») і завантаж файл ще раз.</p></details>
         <details><summary>Як оновити програму?</summary><p>Програма оновлюється сама: завантажує нову версію, перевіряє її та ставить, коли комп’ютер ніхто не чіпає. Вимкнути це можна в «Параметрах». Унизу меню також є кнопка <b>«Шукати оновлення»</b>. Налаштування зберігаються, а про зміни пишемо в <a href="https://t.me/tyhyi_pk">Telegram-каналі</a>.</p></details>
-        <details><summary>Навіщо драйвер PawnIO?</summary><p>Щоб бачити температуру й споживання процесора, програма читає датчики через бібліотеку LibreHardwareMonitor, а їй потрібен маленький драйвер PawnIO з цифровим підписом. Наприкінці встановлення програма запропонує відкрити його офіційний сайт <a href="https://pawnio.eu/">pawnio.eu</a> — завантаж і встанови звідти. Без драйвера все інше працює, просто частина датчиків показуватиме «—».</p></details>
+        <details class="w"><summary>Навіщо драйвер PawnIO?</summary><p>Щоб бачити температуру й споживання процесора, програма читає датчики через бібліотеку LibreHardwareMonitor, а їй потрібен маленький драйвер PawnIO з цифровим підписом. Наприкінці встановлення програма запропонує відкрити його офіційний сайт <a href="https://pawnio.eu/">pawnio.eu</a> — завантаж і встанови звідти. Без драйвера все інше працює, просто частина датчиків показуватиме «—».</p></details>
         <details><summary>Які потрібні вимоги?</summary><p>Mac: macOS 11 або новіша, Intel чи Apple Silicon. Windows: 10 або 11, потрібний .NET Framework 4 уже є в системі. Підходить і для ноутбуків, і для настільних ПК; режими відеокарти працюють з картами NVIDIA.</p></details>
-        <details><summary>Чи є версія для Mac?</summary><p>Так, для Intel і для Apple Silicon, macOS 11 або новіша. <a href="#mac">Завантажити й встановити</a>.</p></details>
+        <details class="w"><summary>Чи є версія для Mac?</summary><p>Так, для Intel і для Apple Silicon, macOS 11 або новіша. <button class="other" data-os-set="mac">Відкрити сторінку для Mac</button>.</p></details>
+        <details class="m"><summary>Чи є версія для Windows?</summary><p>Так, для Windows 10 і 11. <button class="other" data-os-set="win">Відкрити сторінку для Windows</button>.</p></details>
+        <details class="m"><summary>Як повністю видалити програму?</summary><p>У програмі: <b>«Параметри» → «Видалити всі дані програми»</b>. Вона поверне звичайний режим і прибере автозапуск, статистику та налаштування. Потім перетягни «Тихий ПК» у Кошик.</p></details>
         <details><summary>Це відкритий код?</summary><p>Так. Увесь код програми лежить у <a class="repo" href="https://github.com/Dimonchikk/TyhyiPK">репозиторії на GitHub</a> під ліцензією MIT, а інсталятор збирає сам GitHub прямо з цього коду — можна перевірити, що всередині.</p></details>
-        <details><summary>Як повністю видалити програму?</summary><p>Через <b>Параметри → Програми → Тихий ПК → Видалити</b>. Або в самій програмі: «Автоматика» → «Видалити всі дані програми» — вона поверне налаштування Windows, прибере автозапуск, ярлики й усі свої файли.</p></details>
+        <details class="w"><summary>Як повністю видалити програму?</summary><p>Через <b>Параметри → Програми → Тихий ПК → Видалити</b>. Або в самій програмі: «Автоматика» → «Видалити всі дані програми» — вона поверне налаштування Windows, прибере автозапуск, ярлики й усі свої файли.</p></details>
       </div>
     </section>
 
     <!-- ===== заклик ===== -->
     <div class="get reveal">
       <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#fan"/></svg>
-      <h2>Зроби свій ПК тихим.</h2>
-      <p class="lead">Для Windows 10 і 11 та для Mac з macOS 11 або новішою.</p>
+      <h2 class="w">Зроби свій ПК тихим.</h2><h2 class="m">Зроби свій Mac тихим.</h2>
+      <p class="lead w">Для Windows 10 і 11.</p><p class="lead m">Для Mac з macOS 11 або новішою.</p>
       <div class="cta">
-        <a class="btn primary dl" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Windows <span class="ver">3.0</span></a>
-        <a class="btn primary dlmac" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.0/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Mac <span class="macver">1.0</span></a>
+        <a class="btn primary dl w" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Windows <span class="ver">5.9</span></a>
+        <a class="btn primary dlmac m" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.3/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Mac <span class="macver">1.3</span></a>
         <a class="btn ghost rel" href="#install">Усі версії</a>
         <a class="btn tgb" href="https://t.me/tyhyi_pk"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M2.5 11.2 20.6 4.1c.8-.3 1.6.3 1.3 1.4l-3.1 14.6c-.2 1-.9 1.3-1.8.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2l-11 6.9-4.7-1.5c-1-.3-1-1 .2-1.5z"/></svg>Канал з оновленнями</a>
       </div>
@@ -408,8 +483,8 @@ footer a{color:var(--ink2)}
 
 <footer>
   <div class="wrap">
-    <span>© 2026 Дмитро Бричнік · Тихий ПК <span class="ver">3.0</span> · <a class="repo" href="https://github.com/Dimonchikk/TyhyiPK">Код на GitHub</a> (MIT) · <a href="https://t.me/tyhyi_pk">Telegram</a></span>
-    <span>Датчики — <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">LibreHardwareMonitor</a> (MPL 2.0) і <a href="https://pawnio.eu/">PawnIO</a></span>
+    <span>© 2026 Дмитро Бричнік · Тихий ПК <span class="ver w">5.9</span><span class="macver m">1.3</span> · <a class="repo" href="https://github.com/Dimonchikk/TyhyiPK">Код на GitHub</a> (MIT) · <a href="https://t.me/tyhyi_pk">Telegram</a></span>
+    <span class="w">Датчики — <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">LibreHardwareMonitor</a> (MPL 2.0) і <a href="https://pawnio.eu/">PawnIO</a></span>
   </div>
 </footer>
 
@@ -418,7 +493,7 @@ footer a{color:var(--ink2)}
   // ===== Налаштування сайту =====
   // Якщо сайт лежить не на *.github.io, впиши сюди "користувач/репозиторій", напр. "dmytro/tyhyi-pk".
   var REPO = "";
-  var VERSION = "5.8";
+  var VERSION = "5.9";
   var SETUP = "Tykhyi-PK-setup.exe";
 
   // ----- посилання на завантаження -----
@@ -443,6 +518,9 @@ footer a{color:var(--ink2)}
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (l) {
         function has(x, f) { return !x.draft && x.assets.some(function (a) { return a.name === f; }); }
+        // GitHub віддає список не за номером версії, тому найбільший номер шукаємо самі.
+        function num(x) { return x.tag_name.replace(/^\D+/, "").split(".").map(Number); }
+        l = l.slice().sort(function (a, b) { var x = num(a), y = num(b); for (var i = 0; i < 3; i++) { var d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; });
         var w = l.filter(function (x) { return !x.prerelease && /^v/i.test(x.tag_name) && has(x, SETUP); })[0];
         if (w) {
           setVer(w.tag_name.replace(/^v/i, ""));
@@ -457,6 +535,7 @@ footer a{color:var(--ink2)}
   }
 
   // ----- тема -----
+  function mac() { return root.getAttribute("data-os") === "mac"; }
   var root = document.documentElement, mq = window.matchMedia("(prefers-color-scheme: dark)");
   // Три теми: світла, темна й «Скло». Поки людина сама не вибрала — як у системі (світла чи темна).
   function chosen() { try { var t = localStorage.getItem("theme"); return t === "light" || t === "dark" || t === "glass" ? t : null; } catch (e) { return null; } }
@@ -468,7 +547,7 @@ footer a{color:var(--ink2)}
     document.querySelectorAll(".theme button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.t === mode); });
     // Кожен знімок є у трьох варіантах: name.png (світлий), name-dark.png (темний) і name-glass.png («Скло»).
     document.querySelectorAll("img.themed").forEach(function (im) {
-      var src = "screenshots/" + im.getAttribute("data-shot") + suffix() + ".png";
+      var src = "screenshots/" + (mac() ? im.getAttribute("data-mac") + suffix() + ".jpg" : im.getAttribute("data-shot") + suffix() + ".png");
       if (im.getAttribute("src") !== src) im.src = src;
     });
     if (window.__gal) window.__gal();
@@ -492,11 +571,19 @@ footer a{color:var(--ink2)}
     { n: "icon",   c: "Значок — живий вентилятор біля годинника й на кнопці панелі завдань." },
     { n: "wide",   c: "На весь екран — дві колонки й графік за місяць на всю ширину." }
   ];
+  // Знімки Mac-версії; one: true — є лише світлий варіант.
+  var macShots = [
+    { n: "mac-home",   c: "Огляд: стан Mac, режими й головні показники." },
+    { n: "mac-sens",   c: "Датчики: температури, навантаження, пам'ять і споживання." },
+    { n: "mac-help",   c: "Помічник: відповідає простими словами, що з Mac." },
+    { n: "mac-clean",  c: "Очищення: що займає місце і що можна прибрати." },
+    { n: "mac-energy", c: "Енергія: скільки спожив Mac і скільки це коштує.", one: true }
+  ];
   var cur = 0, img = document.getElementById("galImg"), cap = document.getElementById("galCap");
   function show(i) {
     cur = i;
-    var s = shots[i];
-    var src = "screenshots/" + s.n + suffix() + ".png";
+    var s = (mac() ? macShots : shots)[i];
+    var src = "screenshots/" + s.n + (s.one ? "" : suffix()) + (mac() ? ".jpg" : ".png");
     if (img.getAttribute("src") !== src) {
       img.style.opacity = 0;
       setTimeout(function () { img.src = src; img.onload = function () { img.style.opacity = 1; }; }, 150);
@@ -509,6 +596,20 @@ footer a{color:var(--ink2)}
     b.addEventListener("click", function () { show(+b.dataset.i); });
   });
 
+  // ----- Windows чи Mac -----
+  function setOs(os, user) {
+    root.setAttribute("data-os", os);
+    document.querySelectorAll(".os button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.osSet === os); });
+    document.title = os === "mac" ? "Тихий ПК для Mac" : "Тихий ПК для Windows";
+    cur = 0;
+    if (user) {
+      try { history.replaceState(null, "", os === "mac" ? "?mac" : "?windows"); } catch (e) {}
+      apply(root.getAttribute("data-theme"));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+  document.querySelectorAll("[data-os-set]").forEach(function (b) { b.addEventListener("click", function () { setOs(b.dataset.osSet, true); }); });
+  setOs(mac() ? "mac" : "win");
   apply(saved());
 
   // ----- плавна поява -----
