@@ -429,23 +429,26 @@ footer a{color:var(--ink2)}
   }
   if (REPO) {
     var base = "https://github.com/" + REPO + "/releases";
-    document.querySelectorAll(".dl").forEach(function (a) { a.href = base + "/latest/download/" + SETUP; });
+    document.querySelectorAll(".dl").forEach(function (a) { a.href = base + "/download/v" + VERSION + "/" + SETUP; });
     document.querySelectorAll(".rel").forEach(function (a) { a.href = base; });
     document.querySelectorAll(".repo").forEach(function (a) { a.href = "https://github.com/" + REPO; });
   }
   function setVer(v) { document.querySelectorAll(".ver").forEach(function (s) { s.textContent = v; }); }
   setVer(VERSION);
-  // Номер версії береться з останнього опублікованого релізу на GitHub — сайт не треба правити.
+  // Номери версій беруться зі списку релізів на GitHub — сайт не треба правити.
+  // Windows і Mac шукаємо окремо, за файлом: не важить, який реліз позначено як «Latest».
   if (REPO && window.fetch) {
-    fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.tag_name) setVer(String(j.tag_name).replace(/^v/i, "")); })
-      .catch(function () {});
     // Релізи для Mac мають теги mac-1.0, mac-1.1 … — беремо найновіший.
     fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=30")
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (l) {
-        var m = l.filter(function (x) { return !x.draft && /^mac-/.test(x.tag_name) && x.assets.some(function (a) { return a.name === "TyhyiPK-mac.dmg"; }); })[0];
+        function has(x, f) { return !x.draft && x.assets.some(function (a) { return a.name === f; }); }
+        var w = l.filter(function (x) { return !x.prerelease && /^v/i.test(x.tag_name) && has(x, SETUP); })[0];
+        if (w) {
+          setVer(w.tag_name.replace(/^v/i, ""));
+          document.querySelectorAll(".dl").forEach(function (a) { a.href = "https://github.com/" + REPO + "/releases/download/" + w.tag_name + "/" + SETUP; });
+        }
+        var m = l.filter(function (x) { return /^mac-/.test(x.tag_name) && has(x, "TyhyiPK-mac.dmg"); })[0];
         if (!m) return;
         document.querySelectorAll(".macver").forEach(function (s) { s.textContent = m.tag_name.slice(4); });
         document.querySelectorAll(".dlmac").forEach(function (a) { a.href = "https://github.com/" + REPO + "/releases/download/" + m.tag_name + "/TyhyiPK-mac.dmg"; });
