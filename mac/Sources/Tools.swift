@@ -223,34 +223,65 @@ enum Miners {
 
 // ── Автозапуск ──
 struct AutoItem: Identifiable { var label: String, program: String, file: URL, on: Bool, mine: Bool; var id: String { file.path }
+    // Зрозумілі назви для служб, які трапляються найчастіше.
+    static let known: [(String, String, String)] = [
+        ("ollama", "Ollama", "Локальні ШІ-моделі, встановлені через Homebrew."),
+        ("vboxwebsvc", "VirtualBox: вебслужба", "Потрібна лише для керування через мережу. VirtualBox сам тримає її вимкненою."),
+        ("steamclean", "Steam: прибирання", "Прибирає залишки Steam після його видалення."),
+        ("googleupdater", "Google: оновлення", "Оновлює Chrome та інші програми Google."), ("keystone", "Google: оновлення", "Оновлює Chrome та інші програми Google."),
+        ("adsklicensing", "Autodesk: ліцензії", "Без неї AutoCAD, Fusion та інші програми Autodesk можуть не запуститися."),
+        ("adskaccess", "Autodesk Access", "Оновлює програми Autodesk."), ("autodesk.cer", "Autodesk: звіти про збої", "Надсилає в Autodesk звіти про збої."),
+        ("atlas.update", "ChatGPT Atlas: оновлення", "Оновлює ChatGPT Atlas."), ("flc-install", "FL Cloud: встановлення", "Встановлює плагіни FL Cloud."),
+        ("ccxprocess", "Adobe Creative Cloud", "Фоновий процес Adobe.")]
+    private var hit: (String, String, String)? { AutoItem.known.first { label.lowercased().contains($0.0) } }
     var title: String {
+        if let h = hit { return h.1 }
         for c in program.split(separator: "/") where c.hasSuffix(".app") { return String(c.dropLast(4)) }
         return label
-    } }
+    }
+    var note: String { (hit.map { $0.2 + "\n" } ?? "") + label }
+}
 enum Autorun {
-    static func list() -> [AutoItem] {
-        if App.demo { return [AutoItem(label: "com.google.keystone.agent", program: "GoogleSoftwareUpdate", file: URL(fileURLWithPath: "/a"), on: true, mine: true), AutoItem(label: "com.adobe.ccxprocess", program: "/Applications/Adobe Creative Cloud.app/x", file: URL(fileURLWithPath: "/b"), on: false, mine: true)] }
-        let dis = run("/bin/launchctl", ["print-disabled", "gui/\(getuid())"]).out
-        var off = Set<String>()
-        for l in dis.split(separator: "\n") where l.contains("=> true") || l.contains("=> disabled") {
+    /// Рішення людини, яке пам'ятає launchd: true — увімкнено, false — вимкнено. Воно важливіше за позначку Disabled у файлі служби.
+    static func overrides(_ domain: String) -> [String: Bool] { parse(run("/bin/launchctl", ["print-disabled", domain]).out) }
+    static func parse(_ s: String) -> [String: Bool] {
+        var r: [String: Bool] = [:]
+        for l in s.split(separator: "\n") where l.contains("=>") {
             let p = l.split(separator: "\"")
-            if p.count >= 2 { off.insert(String(p[1])) }
+            guard p.count >= 3 else { continue }
+            let v = p[2]
+            if v.contains("disabled") || v.contains("true") { r[String(p[1])] = false } else if v.contains("enabled") || v.contains("false") { r[String(p[1])] = true }
         }
+        return r
+    }
+    static func list() -> [AutoItem] {
+        if App.demo { return [("sh.brew.ollama", true, true), ("org.virtualbox.vboxwebsvc", false, true), ("com.google.GoogleUpdater.wake", true, true), ("com.autodesk.AdskLicensingService", true, false)].map { AutoItem(label: $0.0, program: "", file: URL(fileURLWithPath: "/" + $0.0), on: $0.1, mine: $0.2) } }
+        let user = overrides("gui/\(getuid())"), system = overrides("system")
         var r: [AutoItem] = []
         for (dir, mine) in [(App.home.appendingPathComponent("Library/LaunchAgents"), true), (URL(fileURLWithPath: "/Library/LaunchAgents"), true), (URL(fileURLWithPath: "/Library/LaunchDaemons"), false)] {
             for u in children(dir) where u.pathExtension == "plist" {
                 guard let d = NSDictionary(contentsOf: u) as? [String: Any], let l = d["Label"] as? String, l != Login.label, !l.hasPrefix("com.apple.") else { continue }
                 let prog = (d["Program"] as? String) ?? (d["ProgramArguments"] as? [String])?.first ?? ""
-                r.append(AutoItem(label: l, program: prog, file: u, on: !off.contains(l) && (d["Disabled"] as? Bool) != true, mine: mine))
+                r.append(AutoItem(label: l, program: prog, file: u, on: (mine ? user : system)[l] ?? ((d["Disabled"] as? Bool) != true), mine: mine))
             }
         }
         return r
     }
-    static func set(_ i: AutoItem, _ on: Bool) -> Bool {
-        let t = "gui/\(getuid())"
-        let ok = run("/bin/launchctl", [on ? "enable" : "disable", "\(t)/\(i.label)"]).code == 0
-        if on { run("/bin/launchctl", ["bootstrap", t, i.file.path]) } else { run("/bin/launchctl", ["bootout", "\(t)/\(i.label)"]) }
-        return ok
+    /// nil — вдалося; інакше текст помилки.
+    static func set(_ i: AutoItem, _ on: Bool) -> String? {
+        if App.demo { return nil }
+        let domain = i.mine ? "gui/\(getuid())" : "system"
+        if i.mine {
+            run("/bin/launchctl", [on ? "enable" : "disable", "\(domain)/\(i.label)"])
+            if on { run("/bin/launchctl", ["bootstrap", domain, i.file.path]) } else { run("/bin/launchctl", ["bootout", "\(domain)/\(i.label)"]) }
+        } else {
+            // Назва служби йде в команду адміністратора, тому приймаємо лише звичайні символи.
+            guard i.label.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil, i.file.path.range(of: #"^/Library/LaunchDaemons/[A-Za-z0-9._ -]+$"#, options: .regularExpression) != nil else { return "Незвична назва служби, тому її не змінено." }
+            let c = on ? "/bin/launchctl enable system/\(i.label); /bin/launchctl bootstrap system '\(i.file.path)' 2>/dev/null; true" : "/bin/launchctl disable system/\(i.label); /bin/launchctl bootout system/\(i.label) 2>/dev/null; true"
+            if runAdmin(c, prompt: "«Тихий ПК» \(on ? "вмикає" : "вимикає") службу «\(i.title)».").code != 0 { return "Без пароля адміністратора цю службу не змінити." }
+        }
+        let now = overrides(domain)[i.label]
+        return now == on || (now == nil && on) ? nil : "macOS не дала змінити «\(i.title)»."
     }
 }
 

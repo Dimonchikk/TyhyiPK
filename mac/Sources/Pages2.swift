@@ -240,12 +240,12 @@ final class Nav: ObservableObject {
     @Published var wide = false
     func go(_ a: Int, _ b: Int) { sec = a; sub = min(b, max(0, Nav.subs(a).count - 1)) }
     static let secs = [("Огляд", "house"), ("Помічник", "bubble.left"), ("Датчики", "thermometer"), ("Програми", "square.grid.2x2"), ("Ігри", "gamecontroller"), ("Автоматика", "wand.and.stars"), ("Енергія", "bolt"), ("Захист", "checkmark.shield"), ("Догляд", "trash"), ("Параметри", "gearshape")]
-    static let notes = ["Твій Mac з першого погляду.", "Спитай, що з Mac, відповім простими словами.", "Температури, батарея й диски.", "Що працює зараз і що стартує разом із Mac.", "Графіка під твій Mac і яка гра найбільше гріє.", "Налаштуй один раз, далі все саме.", "Скільки споживає Mac і скільки це коштує.", "Захист macOS, майнери й мережа.", "Очищення, перевірка диска, збої та інтернет.", "Запуск, оновлення, вигляд і дані."]
+    static let notes = ["Твій Mac з першого погляду.", "Спитай, що з Mac, відповім простими словами.", "Температури, батарея й диски.", "Що працює, що стартує разом із Mac і що пора видалити.", "Графіка під твій Mac і яка гра найбільше гріє.", "Налаштуй один раз, далі все саме.", "Скільки споживає Mac і скільки це коштує.", "Захист macOS, майнери й мережа.", "Очищення, перевірка диска, збої та інтернет.", "Запуск, оновлення, вигляд і дані."]
     static func subs(_ i: Int) -> [String] {
         switch i {
         case 0: return ["Зведення", "Тест режимів", "Звіт"]
         case 2: return ["Показники", "Батарея", "Диски", "Охолодження"]
-        case 3: return ["Запущені", "Автозапуск"]
+        case 3: return ["Запущені", "Автозапуск", "Видалення"]
         case 4: return ["Графіка", "Статистика"]
         case 7: return ["Захист macOS", "Майнери", "Мережа"]
         case 8: return ["Очищення", "Диск", "Збої", "Інтернет"]
@@ -322,7 +322,8 @@ struct Root: View {
         case (2, 2): DisksPage()
         case (2, _): DustPage()
         case (3, 0): ProcsPage()
-        case (3, _): AutorunPage()
+        case (3, 1): AutorunPage()
+        case (3, _): UninstallPage()
         case (4, 0): GraphicsPage()
         case (4, _): GameStatsPage()
         case (5, _): AutoPage()
@@ -552,6 +553,27 @@ enum Main {
         let bad = Cleaner.clean(CleanItem(id: "t", title: "", note: "", paths: { [t.deletingLastPathComponent(), keep] }))
         precondition(bad == 1 && !FileManager.default.fileExists(atPath: t.path) && FileManager.default.fileExists(atPath: keep.path), "очищення")
         try? FileManager.default.removeItem(at: keep)
+        // Служба з Disabled у файлі має вмикатися й вимикатися.
+        precondition(Autorun.parse("disabled services = {\n\t\"a.b\" => disabled\n\t\"c.d\" => enabled\n\t\"e\" => true\n}") == ["a.b": false, "c.d": true, "e": false], "launchctl")
+        let ag = App.home.appendingPathComponent("Library/LaunchAgents/test.tyhyi.agent.plist")
+        try? FileManager.default.createDirectory(at: ag.deletingLastPathComponent(), withIntermediateDirectories: true)
+        (["Label": "test.tyhyi.agent", "ProgramArguments": ["/bin/sleep", "60"], "Disabled": true] as NSDictionary).write(to: ag, atomically: true)
+        func item() -> AutoItem? { Autorun.list().first { $0.label == "test.tyhyi.agent" } }
+        precondition(item()?.on == false, "служба: початок"); let e1 = Autorun.set(item()!, true); let on1 = item()?.on; let e2 = Autorun.set(item()!, false); let on2 = item()?.on
+        print("agent \(e1 ?? "ok") \(on1 == true) \(e2 ?? "ok") \(on2 == false)"); precondition(on1 == true && on2 == false, "служба")
+        try? FileManager.default.removeItem(at: ag)
+        // Видалення: прибирає своє, не чіпає сусіда.
+        precondition(Uninstaller.owns("com.x.App.plist", "com.x.App", []) && Uninstaller.owns("TEAM.com.x.App", "com.x.App", []) && !Uninstaller.owns("com.x.Apple", "com.x.App", []) && !Uninstaller.owns("com.x.App.beta.plist", "com.x.App", ["com.x.App.beta"]), "належність")
+        precondition(!Uninstaller.allowedUser(App.home.appendingPathComponent("Library/Caches")) && !Uninstaller.allowedUser(App.home.appendingPathComponent("Library/Mail/x")) && !Uninstaller.allowedUser(App.home.appendingPathComponent("Library/Caches/../Mail")) && !Uninstaller.allowedSystem(URL(fileURLWithPath: "/Library/LaunchDaemons/a'b.plist")) && !Uninstaller.allowedSystem(URL(fileURLWithPath: "/Library/LaunchDaemons/com.apple.x.plist")), "запобіжник видалення")
+        let fm = FileManager.default, apps = App.home.appendingPathComponent("Applications"), li = App.home.appendingPathComponent("Library")
+        func mk(_ n: String, _ id: String) { let c = apps.appendingPathComponent("\(n).app/Contents"); try? fm.createDirectory(at: c, withIntermediateDirectories: true); (["CFBundleIdentifier": id, "CFBundleShortVersionString": "1", "CFBundlePackageType": "APPL"] as NSDictionary).write(to: c.appendingPathComponent("Info.plist"), atomically: true)
+            for x in ["Caches/\(id)", "Application Support/\(n)"] { try? fm.createDirectory(at: li.appendingPathComponent(x), withIntermediateDirectories: true) }; try? Data([1]).write(to: li.appendingPathComponent("Preferences/\(id).plist")) }
+        mk("TyhyiTest", "test.tyhyi.one"); mk("TyhyiTestBeta", "test.tyhyi.one.beta")
+        let ins = Uninstaller.apps(), one = ins.first { $0.bundle == "test.tyhyi.one" }!, lf = Uninstaller.leftovers(one, ins)
+        let bad2 = Uninstaller.remove(one, lf)
+        func ex(_ p: String) -> Bool { fm.fileExists(atPath: li.appendingPathComponent(p).path) }
+        print("uninstall \(lf.map { $0.url.lastPathComponent }.sorted()) bad \(bad2)")
+        precondition(lf.count == 3 && bad2.isEmpty && !fm.fileExists(atPath: one.url.path) && !ex("Caches/test.tyhyi.one") && !ex("Preferences/test.tyhyi.one.plist") && ex("Caches/test.tyhyi.one.beta") && ex("Application Support/TyhyiTestBeta") && fm.fileExists(atPath: apps.appendingPathComponent("TyhyiTestBeta.app").path), "видалення")
         precondition(Updater.newer("1.10", "1.9") && !Updater.newer("1.0", "1.0"))
         print("probe ok")
     }

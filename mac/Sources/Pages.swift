@@ -408,13 +408,14 @@ struct ProcsPage: View {
 struct AutorunPage: View {
     @State private var list: [AutoItem]?
     @State private var msg: String?
+    @State private var busy: String?
     var body: some View {
         let l = list ?? []
         VStack(spacing: 16) {
             Hero(icon: "power", color: C.hex(0x0071E3), title: list == nil ? "Читаю список…" : "Увімкнено в автозапуску: \(l.filter { $0.on }.count)", sub: "Що менше програм стартує разом із Mac, то швидше він вмикається.")
             if let m = msg { Text(m).t(13, .regular, C.orange) }
-            if !l.isEmpty { Card("Фонові служби програм") { ForEach(l) { i in
-                Row(i.title, i.label) { if i.mine { Btn(i.on ? "Вимкнути" : "Увімкнути", main: !i.on) { flip(i) } } else { Text("для всієї системи").t(12, .regular, C.ink2) } }
+            if !l.isEmpty { Card("Фонові служби програм", "для всієї системи — потрібен пароль") { ForEach(l) { i in
+                Flip(title: i.title + (i.mine ? "" : " · для всієї системи"), note: i.note, on: busy == i.id ? !i.on : i.on) { _ in flip(i) }.disabled(busy != nil).padding(.vertical, 6)
             } } }
             Card("Об'єкти входу") {
                 Row("Програми, які відкриваються після входу", "Цим списком macOS дозволяє керувати лише у своїх налаштуваннях.") { Btn("Відкрити налаштування") {
@@ -423,7 +424,11 @@ struct AutorunPage: View {
         }.onAppear(perform: load)
     }
     func load() { bg { let l = Autorun.list(); ui { list = l } } }
-    func flip(_ i: AutoItem) { bg { let ok = Autorun.set(i, !i.on); ui { msg = ok ? nil : "macOS не дала змінити «\(i.title)»."; load() } } }
+    func flip(_ i: AutoItem) {
+        if !i.mine, i.on, !confirm("Вимкнути «\(i.title)»?", "\(i.note)\n\nЦя служба працює для всієї системи. Увімкнути її можна буде тут само.", "Вимкнути") { list = list; return }
+        busy = i.id; msg = nil
+        bg { let e = Autorun.set(i, !i.on), l = Autorun.list(); ui { msg = e; list = l; busy = nil } }
+    }
 }
 
 // ── Ігри ──
