@@ -62,6 +62,7 @@ namespace TyhyiPK
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
+            if (m.Msg == 0x0312 && m.WParam.ToInt32() == 77) { ToggleCalm(); return; }     // Ctrl+Alt+T
             const int WM_NCHITTEST = 0x84, HTBORDER = 18;
             if (m.Msg == WM_NCHITTEST && WindowState == FormWindowState.Normal)
             {
@@ -243,7 +244,7 @@ namespace TyhyiPK
 
         static bool HasChart(Control c)
         {
-            if (c is TempChart || c is BarChart || c is NoiseChart || c is NoiseLive) return true;
+            if (c is TempChart || c is BarChart || c is NoiseChart || c is NoiseLive || c is SoundTiles) return true;
             foreach (Control k in c.Controls) if (HasChart(k)) return true;
             return false;
         }

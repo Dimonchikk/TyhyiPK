@@ -176,6 +176,7 @@ html:not([data-os="mac"]) .m,html[data-os="mac"] .w{display:none!important}
 .os button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .other{border:0;background:none;padding:0;font:inherit;color:var(--blue);cursor:pointer}
 .other:hover{text-decoration:underline}
+.card[hidden]{display:none}
 .phone{display:none}
 html[data-phone] .phone{display:block;max-width:460px;margin:22px auto 0;color:var(--ink2);font-size:15px}
 .bar .dots{display:flex;gap:7px}
@@ -346,7 +347,8 @@ footer a{color:var(--ink2)}
         <div class="card" style="--c:var(--green)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke-linecap="round"/></svg></div><h3>Захист</h3><p>Перевіряє захист macOS, шукає приховані майнери й показує, які програми ходять в інтернет.</p></div>
         <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 100 100"><use href="#fan"/></svg></div><h3>Живий значок</h3><p>Вентилятор у рядку меню крутиться швидше, коли Mac навантажений. Поруч можна показати температуру.</p></div>
         <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></div><h3>Автозапуск і оновлення</h3><p>Перемикачі для програм, що стартують разом із Mac. «Тихий ПК» оновлюється сам.</p></div>
-        <div class="card" style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg></div><h3>Тест режимів</h3><p>Порівнює звичайний і тихий режими: температура, споживання та швидкість.</p></div>
+        <div class="card" data-before-noise style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg></div><h3>Тест режимів</h3><p>Порівнює звичайний і тихий режими: температура, споживання та швидкість.</p></div>
+        <div class="card" data-noise hidden style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></div><h3>Шумомір</h3><p>Слухає мікрофоном, наскільки гучно працює Mac, і показує, на скільки децибелів тихіший «Тихий» режим. Звук не записується.</p></div>
         <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div><h3>Інтернет</h3><p>Швидкість завантаження й віддачі та пінг, щоб зрозуміти, де гальмує.</p></div>
         <div class="card" style="--c:var(--ink3)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6M14 3v4h4" stroke-linecap="round"/></svg></div><h3>Звіт про Mac</h3><p>Картинка з характеристиками, батареєю, дисками й захистом. Можна надіслати другу чи майстру.</p></div>
       </div>
@@ -357,7 +359,8 @@ footer a{color:var(--ink2)}
         <div class="card" style="--c:var(--green)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke-linecap="round"/></svg></div><h3>Захист</h3><p>Стан антивіруса, пошук прихованих майнерів, автозапуск і програми, що ходять в інтернет. Підозріле — одразу видно.</p></div>
         <div class="card" style="--c:var(--green)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3" stroke-linecap="round"/><rect x="5.5" y="9.5" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg></div><h3>Батарея й диски</h3><p>Знос батареї, цикли, прогноз автономності. Здоров'я, температура й напрацювання SSD та HDD.</p></div>
         <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 12c-1.5-4-.5-8 3-8.5 3 0 3.5 3.5 1.5 5.5zM12 12c4-1.5 8-.5 8.5 3 0 3-3.5 3.5-5.5 1.5zM12 12c1.5 4 .5 8-3 8.5-3 0-3.5-3.5-1.5-5.5zM12 12c-4 1.5-8 .5-8.5-3 0-3 3.5-3.5 5.5-1.5z"/></svg></div><h3>Пил і охолодження</h3><p>Програма помічає, коли ПК гріється сильніше, ніж раніше при тому ж навантаженні, і підкаже, що пора почистити від пилу.</p></div>
-        <div class="card" style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg></div><h3>Тест режимів</h3><p>Чесне порівняння «до і після»: температура, споживання й швидкість у звичайному та тихому режимі.</p></div>
+        <div class="card" data-before-noise style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg></div><h3>Тест режимів</h3><p>Чесне порівняння «до і після»: температура, споживання й швидкість у звичайному та тихому режимі.</p></div>
+        <div class="card" data-noise hidden style="--c:var(--purple)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></div><h3>Шумомір</h3><p>Слухає мікрофоном, наскільки гучно працює ПК, і показує, на скільки децибелів тихіший «Тихий» режим. Звук не записується.</p></div>
         <div class="card" style="--c:var(--red)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg></div><h3>Очищення</h3><p>Тимчасові файли, старі оновлення Windows, кеш браузерів і кошик. Особисті файли й паролі не чіпає.</p></div>
         <div class="card" style="--c:var(--blue2)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div><h3>Інтернет</h3><p>Швидкість завантаження й віддачі, пінг і чи увімкнений VPN — щоб зрозуміти, де гальмує.</p></div>
         <div class="card" style="--c:var(--orange)"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3" stroke-linecap="round"/></svg></div><h3>Windows і збої</h3><p>Здоров'я системи, журнал збоїв програм і «синіх екранів» — з поясненням простими словами, що сталося.</p></div>
@@ -521,13 +524,21 @@ footer a{color:var(--ink2)}
         // GitHub віддає список не за номером версії, тому найбільший номер шукаємо самі.
         function num(x) { return x.tag_name.replace(/^\D+/, "").split(".").map(Number); }
         l = l.slice().sort(function (a, b) { var x = num(a), y = num(b); for (var i = 0; i < 3; i++) { var d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; });
+        // Картка «Шумомір» з'являється, коли вийде версія, де він є.
+        function atLeast(x, a, b) { var v = num(x); return v[0] > a || (v[0] === a && (v[1] || 0) >= b); }
+        function noise(cls) {
+          document.querySelectorAll(".grid." + cls + " [data-noise]").forEach(function (c) { c.hidden = false; });
+          document.querySelectorAll(".grid." + cls + " [data-before-noise]").forEach(function (c) { c.hidden = true; });
+        }
         var w = l.filter(function (x) { return !x.prerelease && /^v/i.test(x.tag_name) && has(x, SETUP); })[0];
         if (w) {
           setVer(w.tag_name.replace(/^v/i, ""));
+          if (atLeast(w, 5, 10)) noise("w");
           document.querySelectorAll(".dl").forEach(function (a) { a.href = "https://github.com/" + REPO + "/releases/download/" + w.tag_name + "/" + SETUP; });
         }
         var m = l.filter(function (x) { return /^mac-/.test(x.tag_name) && has(x, "TyhyiPK-mac.dmg"); })[0];
         if (!m) return;
+        if (atLeast(m, 1, 5)) noise("m");
         document.querySelectorAll(".macver").forEach(function (s) { s.textContent = m.tag_name.slice(4); });
         document.querySelectorAll(".dlmac").forEach(function (a) { a.href = "https://github.com/" + REPO + "/releases/download/" + m.tag_name + "/TyhyiPK-mac.dmg"; });
       })

@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace TyhyiPK
@@ -114,6 +115,45 @@ namespace TyhyiPK
                         g.DrawLines(pen, new[] { P(x, y, s, 0.62f, 0.04f), P(x, y, s, 0.16f, 0.04f), P(x, y, s, 0.16f, 0.96f), P(x, y, s, 0.84f, 0.96f), P(x, y, s, 0.84f, 0.26f), P(x, y, s, 0.62f, 0.04f), P(x, y, s, 0.62f, 0.26f), P(x, y, s, 0.84f, 0.26f) });
                         foreach (float f in new[] { 0.48f, 0.64f, 0.8f }) g.DrawLine(pen, P(x, y, s, 0.3f, f), P(x, y, s, 0.7f, f));
                         break;
+                    case "search":
+                        g.DrawEllipse(pen, x + s * 0.06f, y + s * 0.06f, s * 0.62f, s * 0.62f);
+                        g.DrawLine(pen, P(x, y, s, 0.6f, 0.6f), P(x, y, s, 0.94f, 0.94f));
+                        break;
+                    case "hum":
+                        { float[] hs = { 0.18f, 0.5f, 0.86f, 0.5f, 0.18f }; for (int i = 0; i < 5; i++) g.DrawLine(pen, P(x, y, s, 0.1f + 0.2f * i, 0.5f - hs[i] / 2), P(x, y, s, 0.1f + 0.2f * i, 0.5f + hs[i] / 2)); }
+                        break;
+                    case "rain":
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddArc(x + s * 0.04f, y + s * 0.26f, s * 0.36f, s * 0.36f, 90, 170); p.AddArc(x + s * 0.22f, y + s * 0.04f, s * 0.46f, s * 0.46f, 190, 150); p.AddArc(x + s * 0.58f, y + s * 0.24f, s * 0.38f, s * 0.38f, 270, 180);
+                            p.CloseFigure(); g.DrawPath(pen, p);
+                        }
+                        for (int i = 0; i < 3; i++) g.DrawLine(pen, P(x, y, s, 0.3f + 0.22f * i, 0.76f), P(x, y, s, 0.22f + 0.22f * i, 0.96f));
+                        break;
+                    case "sea":
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float yy = 0.24f + 0.27f * i;
+                            g.DrawBezier(pen, P(x, y, s, 0.04f, yy), P(x, y, s, 0.2f, yy - 0.2f), P(x, y, s, 0.34f, yy + 0.2f), P(x, y, s, 0.5f, yy));
+                            g.DrawBezier(pen, P(x, y, s, 0.5f, yy), P(x, y, s, 0.66f, yy - 0.2f), P(x, y, s, 0.8f, yy + 0.2f), P(x, y, s, 0.96f, yy));
+                        }
+                        break;
+                    case "wind":
+                        g.DrawLine(pen, P(x, y, s, 0.04f, 0.36f), P(x, y, s, 0.6f, 0.36f)); g.DrawArc(pen, x + s * 0.44f, y + s * 0.06f, s * 0.3f, s * 0.3f, 180, 270);
+                        g.DrawLine(pen, P(x, y, s, 0.04f, 0.56f), P(x, y, s, 0.8f, 0.56f)); g.DrawArc(pen, x + s * 0.64f, y + s * 0.56f, s * 0.32f, s * 0.32f, 270, 260);
+                        g.DrawLine(pen, P(x, y, s, 0.14f, 0.76f), P(x, y, s, 0.5f, 0.76f));
+                        break;
+                    case "fire":
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddBezier(P(x, y, s, 0.52f, 0.03f), P(x, y, s, 0.6f, 0.3f), P(x, y, s, 0.88f, 0.4f), P(x, y, s, 0.86f, 0.66f));
+                            p.AddBezier(P(x, y, s, 0.86f, 0.66f), P(x, y, s, 0.84f, 1.04f), P(x, y, s, 0.16f, 1.04f), P(x, y, s, 0.14f, 0.66f));
+                            p.AddBezier(P(x, y, s, 0.14f, 0.66f), P(x, y, s, 0.14f, 0.5f), P(x, y, s, 0.22f, 0.42f), P(x, y, s, 0.3f, 0.34f));
+                            p.AddBezier(P(x, y, s, 0.3f, 0.34f), P(x, y, s, 0.36f, 0.5f), P(x, y, s, 0.56f, 0.4f), P(x, y, s, 0.52f, 0.03f));
+                            p.CloseFigure(); g.DrawPath(pen, p);
+                        }
+                        break;
+                    case "night": goto case "moon";
                     case "ear":
                         g.DrawBezier(pen, P(x, y, s, 0.18f, 0.4f), P(x, y, s, 0.18f, -0.08f), P(x, y, s, 0.86f, -0.08f), P(x, y, s, 0.82f, 0.42f));
                         g.DrawBezier(pen, P(x, y, s, 0.82f, 0.42f), P(x, y, s, 0.8f, 0.62f), P(x, y, s, 0.62f, 0.62f), P(x, y, s, 0.6f, 0.8f));
@@ -257,6 +297,9 @@ namespace TyhyiPK
         public string[] Items = new string[0], IconKeys = new string[0];
         public string[][] Subs = new string[0][];
         public bool[] Dots = new bool[0];
+        public int[] Order;                       // у якому порядку показувати розділи
+        public event Action SearchClicked;
+        Rectangle SearchRect { get { return new Rectangle(Width - Ui.S(44), Ui.S(24) - scroll, Ui.S(30), Ui.S(30)); } }
         readonly System.Collections.Generic.HashSet<string> subDots = new System.Collections.Generic.HashSet<string>();
 
         public void SetSubDot(int i, int k, bool on)
@@ -300,6 +343,7 @@ namespace TyhyiPK
         int FootHit(Point p)
         {
             if (ShowVersion && TgRect.Contains(p)) return 3;
+            if (SearchRect.Contains(p)) return 4;
             return ShowButton && !checking && ButtonRect.Contains(p) ? 1 : 0;
         }
 
@@ -379,7 +423,7 @@ namespace TyhyiPK
             Invalidate();
         }
 
-        const int Top0 = 92, ItemH = 38, SubH = 28;
+        const int Top0 = 88, ItemH = 35, SubH = 27;
 
         string[] SubsOf(int i) { return i < Subs.Length && Subs[i] != null ? Subs[i] : new string[0]; }
 
@@ -388,10 +432,10 @@ namespace TyhyiPK
         {
             var list = new System.Collections.Generic.List<Tuple<int, int, Rectangle>>();
             int y = Top0;
-            for (int i = 0; i < Items.Length; i++)
+            foreach (int i in Order ?? Enumerable.Range(0, Items.Length).ToArray())
             {
                 list.Add(Tuple.Create(i, -1, new Rectangle(Ui.S(12), Ui.S(y) - scroll, Width - Ui.S(24), Ui.S(ItemH))));
-                y += ItemH + 4;
+                y += ItemH + 2;
                 if (i == selected)
                 {
                     var subs = SubsOf(i);
@@ -414,6 +458,8 @@ namespace TyhyiPK
             Ui.PaintBack(g, this, Ui.Side);
             using (var pen = new Pen(Ui.CardLine, Math.Max(1f, Ui.Scale))) g.DrawLine(pen, Width - 1, 0, Width - 1, Height);
             Ui.Text(g, "Тихий ПК", Ui.Brand, new Rectangle(Ui.S(24), Ui.S(26) - scroll, Width - Ui.S(30), Ui.S(28)), Ui.Ink, Ui.Left);
+            Ui.FillRound(g, SearchRect, Ui.S(15), hoverFoot == 4 ? Ui.FillHover : Ui.Fill);
+            Icons.Draw(g, "search", new RectangleF(SearchRect.X + Ui.S(8), SearchRect.Y + Ui.S(8), Ui.S(14), Ui.S(14)), Ui.Blue);
             Ui.Text(g, "Менше шуму. Більше спокою.", Ui.Caps, new Rectangle(Ui.S(24), Ui.S(54) - scroll, Width - Ui.S(30), Ui.S(18)), Ui.Ink2, Ui.Left);
             if (ShowVersion)
             {
@@ -569,6 +615,7 @@ namespace TyhyiPK
             bool wasPressed = pressed;
             pressed = false;
             Invalidate();
+            if (FootHit(e.Location) == 4) { if (SearchClicked != null) SearchClicked(); return; }
             if (FootHit(e.Location) == 3) { if (TelegramClicked != null) TelegramClicked(); return; }
             if (FootHit(e.Location) == 1 && wasPressed)
             {

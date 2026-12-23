@@ -28,15 +28,16 @@ namespace TyhyiPK
         static readonly string[] QuietModeKeys = { "silent", "quiet" };
         static readonly int[] HeatLimits = { 80, 85, 90 };
         // Розділи бокового меню. Номери (Sec*) використовуються по всьому коду замість «магічних» чисел.
-        const int SecHome = 0, SecAgent = 1, SecSens = 2, SecApps = 3, SecGames = 4, SecAuto = 5, SecEnergy = 6, SecProtect = 7, SecCare = 8, SecSettings = 9;
+        const int SecHome = 0, SecAgent = 1, SecSens = 2, SecApps = 3, SecGames = 4, SecAuto = 5, SecEnergy = 6, SecProtect = 7, SecCare = 8, SecSettings = 9, SecCalm = 10;
+        static readonly int[] NavOrder = { SecHome, SecCalm, SecAgent, SecSens, SecApps, SecGames, SecAuto, SecEnergy, SecProtect, SecCare, SecSettings };   // порядок у меню
         const int SecModes = SecHome;   // режими — на головній сторінці «Огляду»
-        static readonly string[] NavTitles = { "Огляд", "Помічник", "Датчики", "Програми", "Ігри", "Автоматика", "Енергія", "Захист", "Догляд", "Параметри" };
-        static readonly string[] NavIcons = { "overview", "ai", "sensors", "apps", "game", "auto", "energy", "service", "wrench", "gear" };
+        static readonly string[] NavTitles = { "Огляд", "Помічник", "Датчики", "Програми", "Ігри", "Автоматика", "Енергія", "Захист", "Догляд", "Параметри", "Тиша" };
+        static readonly string[] NavIcons = { "overview", "ai", "sensors", "apps", "game", "auto", "energy", "service", "wrench", "gear", "ear" };
         static readonly string[] NavSubs =
         {
             "Твій комп'ютер з першого погляду.", "Спитай, що з ПК, — відповім простими словами.", "Температури, диски й батарея.",
             "Що працює зараз і що стартує з Windows.", "Графіка під твій ПК і яка гра найбільше гріє.", "Налаштуй один раз — далі все саме.", "Скільки споживає ПК і скільки це коштує.",
-            "Антивірус, майнери й мережа.", "Очищення, Windows, збої й інтернет.", "Запуск, оновлення, дані програми й значок біля годинника.",
+            "Антивірус, майнери й мережа.", "Очищення, Windows, збої й інтернет.", "Запуск, оновлення, дані програми й значок біля годинника.", "",
         };
         const int SideW = 200, HeaderH = 92;
         int autoBottom;
@@ -127,6 +128,8 @@ namespace TyhyiPK
             nav = new Sidebar();
             nav.Items = NavTitles;
             nav.IconKeys = NavIcons;
+            nav.Order = NavOrder;
+            nav.SearchClicked += OpenSearch;
             nav.Dots = new bool[NavTitles.Length];
             nav.Bounds = Ui.R(0, 0, SideW, HeaderH + AutoPageH);
             nav.ItemClicked += i => ShowPage(i);
@@ -347,6 +350,7 @@ namespace TyhyiPK
             BuildGameTune();
             BuildUninstall();
             BuildNoise();
+            BuildSilence();
             SetupNavSubs();
 
             // ── Значок біля годинника ──
@@ -378,6 +382,13 @@ namespace TyhyiPK
                 trayMenu.Items.Add(item);
             }
             trayMenu.Items.Add(new ToolStripSeparator());
+            var calmItem = new ToolStripMenuItem("Тиха година");
+            calmItem.Click += (s, e) => ToggleCalm();
+            var soundItem = new ToolStripMenuItem("Тихі звуки");
+            soundItem.Click += (s, e) => { if (player.Playing && !player.Synth.Fade) StopSounds(); else PlayLast(); };
+            trayMenu.Items.Add(calmItem);
+            trayMenu.Items.Add(soundItem);
+            trayMenu.Items.Add(new ToolStripSeparator());
             var open = new ToolStripMenuItem("Відкрити вікно");
             open.Font = new Font(trayMenu.Font, FontStyle.Bold);
             open.Click += (s, e) => ShowWindow();
@@ -390,6 +401,9 @@ namespace TyhyiPK
             trayMenu.Items.Add(exit);
             trayMenu.Opening += (s, e) =>
             {
+                calmItem.Checked = CalmOn;
+                calmItem.Text = CalmOn ? "Тиха година, ще " + Left(calmTill) : "Тиха година";
+                soundItem.Checked = player.Playing && !player.Synth.Fade;
                 foreach (ToolStripItem it in trayMenu.Items)
                 {
                     var mi = it as ToolStripMenuItem;
