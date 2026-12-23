@@ -565,6 +565,7 @@ enum Main {
     static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--icon"), i + 1 < CommandLine.arguments.count { makeIcon(CommandLine.arguments[i + 1]); return }
         if CommandLine.arguments.contains("--probe") { probe(); return }
+        if CommandLine.arguments.contains("--noise-test") { Mic.test(); return }
         if CommandLine.arguments.contains("--update-test") { Updater.test(); return }
         let a = NSApplication.shared
         a.delegate = Windows.me

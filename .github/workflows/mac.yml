@@ -37,6 +37,15 @@ jobs:
           A="/Applications/Тихий ПК.app"; v() { defaults read "$A/Contents/Info" CFBundleShortVersionString; }
           echo "old before $(v)"; open "$A"; for i in $(seq 1 12); do sleep 10; [ "$(v)" != "1.1" ] && break; done; echo "old after $(v) $((i*10))s"
           pgrep -x TyhyiPK && echo "old relaunched" || echo "old not running"; pkill -x TyhyiPK || true; rm -rf "$A"
+      - name: Шумомір на віртуальному мікрофоні з тоном 1 кГц
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          brew install --quiet blackhole-2ch switchaudio-osx || true
+          sudo killall coreaudiod || true; sleep 4
+          SwitchAudioSource -t output -s "BlackHole 2ch"; SwitchAudioSource -t input -s "BlackHole 2ch"
+          python3 -c "import wave,math,struct;w=wave.open('t.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(48000);w.writeframes(b''.join(struct.pack('<h',int(3276.8*math.sin(2*math.pi*1000*i/48000))) for i in range(960000)))"
+          afplay t.wav & sleep 2; "mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --noise-test; kill %1 || true; rm -f t.wav
       - name: Знімки вікон
         continue-on-error: true
         timeout-minutes: 3

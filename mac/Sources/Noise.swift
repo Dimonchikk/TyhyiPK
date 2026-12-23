@@ -148,6 +148,17 @@ final class Mic: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         o.setSampleBufferDelegate(self, queue: q)
         q.async { self.s.startRunning() }
     }
+    /// Послухати шість секунд і надрукувати рівень (перевірка на сервері збирання).
+    static func test() {
+        print("mic access \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
+        let m = Mic(), e = Ear(rate: 48000), lock = NSLock()
+        var v: [Double] = []
+        m.onSamples = { x in lock.lock(); v += e.feed(x).map { $0.db }; lock.unlock() }
+        do { try m.start() } catch { print("mic error \(error)"); return }
+        Thread.sleep(forTimeInterval: 6)
+        lock.lock(); print("mic \(m.name) frames \(v.count) level \(Ear.steady(v)?.db ?? 0) tone \(e.tone() ?? 0)"); lock.unlock()
+        m.stop()
+    }
     func stop() { onSamples = nil; q.async { self.s.stopRunning() } }
     func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let bb = CMSampleBufferGetDataBuffer(b) else { return }
