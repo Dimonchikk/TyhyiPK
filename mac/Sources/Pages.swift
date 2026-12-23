@@ -86,7 +86,7 @@ struct HomePage: View {
             if let b = bat { Row("Батарея") { link(b, 2, 1) } }
             Row("Диск") { link("вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total))", 8, 0) }
             Row("Охолодження") { link(cool, 2, 3) }
-            Row("Сьогодні") { link("\(F.n(k, 2)) кВт·год · \(F.n(k * e.tariff, 2)) ₴", 6, 0) }
+            Row("Сьогодні") { link("\(F.energy(k)) · \(F.n(k * e.tariff, 2)) ₴", 6, 0) }
         }
     }
     func link(_ s: String, _ a: Int, _ b: Int) -> some View {
@@ -218,7 +218,7 @@ final class Helper: ObservableObject {
         if has("fps", "ігр", " гра", "кадр") { return Msg(me: false, text: "Я підкажу графіку під твій Mac, а Minecraft налаштую сам.", acts: [go("Графіка", 4, 0)]) }
         if has("світл", "електр", "енерг", "гривн", "заощад", "економ", "батаре", "квт", "еко") {
             let k = e.days[F.day(Date())]?.kwh ?? 0
-            return Msg(me: false, text: "Зараз Mac бере \(F.watt(e.watts(e.s).0)), сьогодні \(F.n(k, 2)) кВт·год ≈ \(F.n(k * e.tariff, 2)) ₴.\(e.s.battery.map { " Батарея: \($0.percent)%, ємність \(F.pct($0.health))." } ?? "")\n\nКоли світла немає, увімкни «Еко».", acts: [(e.eco ? "Вимкнути «Еко»" : "Увімкнути «Еко»", { e.toggleEco() }), go("Енергія", 6, 0)])
+            return Msg(me: false, text: "Зараз Mac бере \(F.watt(e.watts(e.s).0)), сьогодні \(F.energy(k)) ≈ \(F.n(k * e.tariff, 2)) ₴.\(e.s.battery.map { " Батарея: \($0.percent)%, ємність \(F.pct($0.health))." } ?? "")\n\nКоли світла немає, увімкни «Еко».", acts: [(e.eco ? "Вимкнути «Еко»" : "Увімкнути «Еко»", { e.toggleEco() }), go("Енергія", 6, 0)])
         }
         if has("вірус", "безпе", "захист", "майнер", "троян", "антивір", "хак") {
             let bad = checks.filter { $0.ok == false }
@@ -279,20 +279,19 @@ struct SensorsPage: View {
         VStack(spacing: 16) {
             Hero(icon: "thermometer", color: t.map { $0 < 80 ? C.hex(0x248A3D) : $0 < 98 ? C.hex(0xD9730D) : C.hex(0xD70015) } ?? C.hex(0x6E6E73), title: t.map { $0 < 80 ? "Температури спокійні" : $0 < 98 ? "Mac теплий" : "Mac гарячий" } ?? "Датчика температури не видно",
                  sub: t == nil ? "На цій моделі macOS не показує температуру програмам. Решта показників працює." : "Найвища зараз \(F.deg(t)).")
+            // Чотири картки однакової будови: рядок чисел і смужка.
             Cols {
-                Card("Процесор", Machine.chip) { Stats([Stat("Температура", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu))]); Bar(value: e.s.cpu / 100, color: C.blue).frame(height: 6).padding(.top, 12) }
-                Card("Відеоядра") { Stats([Stat("Температура", F.deg(e.s.gpuTemp)), Stat("Навантаження", F.pct(e.s.gpu))]); Bar(value: (e.s.gpu ?? 0) / 100, color: C.purple).frame(height: 6).padding(.top, 12) }
+                Card("Процесор", Machine.chip) { Stats([Stat("Температура", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu))]); meter(e.s.cpu / 100, C.blue) }
+                Card("Відеоядра") { Stats([Stat("Температура", F.deg(e.s.gpuTemp)), Stat("Навантаження", F.pct(e.s.gpu))]); meter((e.s.gpu ?? 0) / 100, C.purple) }
             }
             Cols {
-                Card("Система") {
+                Card("Система", fans) {
                     Stats([Stat("Споживання", (w.1 ? "" : "≈ ") + F.watt(w.0)), Stat("Пам'ять", "\(F.n(e.s.memUsed / 1073741824, 1)) / \(Int(e.s.memTotal / 1073741824)) ГБ"), Stat("Файл підкачки", F.bytes(e.s.swap))])
-                    Line()
-                    if e.s.fans.isEmpty { Text("Вентиляторів немає або macOS не показує їхні оберти.").t(13, .regular, C.ink2) }
-                    else { Stats(e.s.fans.enumerated().map { Stat("Вентилятор \($0.offset + 1)", $0.element < 1 ? "стоїть" : "\(Int($0.element)) об/хв") }) }
+                    meter(e.s.memUsed / e.s.memTotal, C.green)
                 }
-                Card("Мережа й диск") {
-                    Stats([Stat("Завантаження", F.speed(e.s.down)), Stat("Віддача", F.speed(e.s.up))]); Line()
-                    Stats([Stat("Читання", F.speed(e.s.diskR)), Stat("Запис", F.speed(e.s.diskW)), Stat("Вільно", F.bytes(e.s.free))])
+                Card("Мережа й диск", "вільно \(F.bytes(e.s.free))") {
+                    Stats([Stat("Завантаження", F.speed(e.s.down)), Stat("Віддача", F.speed(e.s.up)), Stat("Читання", F.speed(e.s.diskR)), Stat("Запис", F.speed(e.s.diskW))])
+                    meter((e.s.total - e.s.free) / e.s.total, C.teal)
                 }
             }
             Card("Температура", "за останні 10 хвилин") {
@@ -305,6 +304,8 @@ struct SensorsPage: View {
             }
         }
     }
+    func meter(_ v: Double, _ c: Color) -> some View { Bar(value: v, color: c).frame(height: 6).padding(.top, 12) }
+    var fans: String { e.s.fans.isEmpty ? "обертів вентилятора не видно" : "вентилятор " + e.s.fans.map { $0 < 1 ? "стоїть" : "\(Int($0))" }.joined(separator: " і ") + (e.s.fans.contains { $0 >= 1 } ? " об/хв" : "") }
     func pts(_ now: Date, _ f: ((Date, Double?, Double?)) -> Double?) -> [(Double, Double)] { e.history.compactMap { h in f(h).map { (max(0, 1 - now.timeIntervalSince(h.0) / 600), $0) } } }
 }
 
@@ -368,24 +369,32 @@ struct ProcsPage: View {
     @State private var byMem = false
     @State private var sel: String?
     var body: some View {
-        let l = AppRow.group(e.procs).sorted { byMem ? $0.mem > $1.mem : $0.cpu > $1.cpu }.prefix(25), top = l.first
+        let l = apps, top = l.first
         VStack(spacing: 16) {
-            Hero(icon: "square.grid.2x2", color: C.hex(0x0071E3), title: top.map { byMem ? "Найбільше пам'яті бере \($0.name)" : "Найбільше вантажить \($0.name)" } ?? "Читаю список…", sub: "Відсотки рахуються від одного ядра, тож може бути більше за 100%.")
+            Hero(icon: "square.grid.2x2", color: C.hex(0x0071E3), title: top.map { byMem ? "Найбільше пам'яті бере \($0.name)" : "Найбільше вантажить \($0.name)" } ?? "Читаю список…", sub: "Лише програми, які можна закрити. Відсотки рахуються від одного ядра, тож може бути більше за 100%.")
             HStack { Pick(items: [(false, "За процесором"), (true, "За пам'яттю")], sel: byMem) { byMem = $0 }.frame(width: 280); Spacer()
-                Btn("Закрити вибрану", danger: true, off: sel == nil || l.first { $0.name == sel }?.system != false) { if let a = l.first(where: { $0.name == sel }) { close(a) } } }
+                Btn("Закрити вибрану", danger: true, off: !l.contains { $0.name == sel }) { if let a = l.first(where: { $0.name == sel }) { close(a) } } }
             Card { ForEach(Array(l)) { a in
                 Button(action: { sel = sel == a.name ? nil : a.name }) {
                     HStack(spacing: 10) {
-                        Image(nsImage: a.bundle.map { NSWorkspace.shared.icon(forFile: $0) } ?? NSWorkspace.shared.icon(forFileType: "public.unix-executable")).resizable().frame(width: 22, height: 22)
+                        Image(nsImage: Icons.of(a.bundle ?? "/Applications")).resizable().frame(width: 22, height: 22)
                         Text(a.name).t(13, .medium).lineLimit(1)
-                        if a.system { Text("система").t(11, .regular, C.ink2) }
                         Spacer()
                         Text("\(F.n(a.cpu, 1))%").t(13).frame(width: 70, alignment: .trailing)
                         Text(F.bytes(a.mem)).t(13, .regular, C.ink2).frame(width: 80, alignment: .trailing)
                     }.padding(.horizontal, 8).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 8).fill(sel == a.name ? C.field : Color.clear)).contentShape(Rectangle())
                 }.buttonStyle(PlainButtonStyle())
             } }
-        }
+        }.onAppear { e.watchProcs = true }.onDisappear { e.watchProcs = false }
+    }
+    /// Програми з вікнами (зокрема Apple: Safari, Нотатки) та сторонні програми з рядка меню. Служби macOS, Finder і сам «Тихий ПК» не показуємо.
+    var apps: [AppRow] {
+        let windowed = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.compactMap { $0.bundleURL?.lastPathComponent })
+        let me = (Bundle.main.bundlePath as NSString).lastPathComponent
+        return AppRow.group(e.procs).filter { a in
+            guard let b = a.bundle.map({ ($0 as NSString).lastPathComponent }), b != me, b != "Finder.app" else { return false }
+            return windowed.contains(b) || !a.system
+        }.sorted { byMem ? $0.mem > $1.mem : $0.cpu > $1.cpu }
     }
     func close(_ a: AppRow) {
         guard confirm("Закрити «\(a.name)»?", "Програма може спитати, чи зберегти зміни. Збережи важливе заздалегідь.", "Закрити") else { return }
@@ -428,13 +437,8 @@ struct Cover: View {
         }.frame(width: w, height: w * 0.467).clipShape(RoundedRectangle(cornerRadius: max(5, w * 0.04), style: .continuous)).onAppear(perform: load)
     }
     func load() {
-        guard img == nil, !App.demo, let s = g.steam else { return }
-        let f = App.support.appendingPathComponent("cover-\(s).jpg")
-        if let i = NSImage(contentsOf: f) { img = i; return }
-        URLSession.shared.dataTask(with: URL(string: "https://shared.steamstatic.com/store_item_assets/steam/apps/\(s)/header.jpg")!) { d, r, _ in
-            guard let d = d, (r as? HTTPURLResponse)?.statusCode == 200, let i = NSImage(data: d) else { return }
-            try? d.write(to: f); ui { img = i }
-        }.resume()
+        guard img == nil else { return }
+        Covers.get(g) { i in img = i }
     }
 }
 struct GraphicsPage: View {
@@ -501,9 +505,20 @@ struct ModePick: View {
 }
 struct TimePick: View {
     var key: String
-    @State private var d: Date
-    init(_ k: String, _ def: Double) { key = k; let v = Int(Prefs.num(k, def)); _d = State(initialValue: Calendar.current.date(bySettingHour: v / 60 % 24, minute: v % 60, second: 0, of: Date()) ?? Date()) }
-    var body: some View { DatePicker("", selection: Binding(get: { d }, set: { n in d = n; let c = Calendar.current.dateComponents([.hour, .minute], from: n); Prefs.d.set(Double((c.hour ?? 0) * 60 + (c.minute ?? 0)), forKey: key); Engine.shared.evaluate() }), displayedComponents: .hourAndMinute).labelsHidden().environment(\.locale, Locale(identifier: "uk_UA")) }
+    @State private var v: Int
+    @State private var open = false
+    init(_ k: String, _ def: Double) { key = k; _v = State(initialValue: max(0, min(1439, Int(Prefs.num(k, def))))) }
+    var body: some View {
+        Button(action: { open.toggle() }) {
+            HStack(spacing: 7) {
+                Image(systemName: "clock").font(.system(size: 12, weight: .medium)).foregroundColor(C.blue)
+                Text(String(format: "%02d:%02d", v / 60, v % 60)).font(.system(size: 14, weight: .semibold).monospacedDigit()).foregroundColor(C.ink)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundColor(C.ink2)
+            }.padding(.horizontal, 13).frame(height: 32).background(Capsule().fill(C.field)).contentShape(Capsule())
+        }.buttonStyle(PlainButtonStyle()).popover(isPresented: $open, arrowEdge: .bottom) {
+            TimeGrid(value: v) { v = $0; Prefs.d.set(Double($0), forKey: key); Engine.shared.evaluate() }
+        }
+    }
 }
 struct AutoPage: View {
     @EnvironmentObject var e: Engine
@@ -517,7 +532,7 @@ struct AutoPage: View {
                 Toggler("Коли працює ШІ-модель", "Ollama, LM Studio, llama.cpp: повна потужність.", "AutoAI", false); Line()
                 if Machine.laptop { Toggler("Від батареї", "Щоб заряду вистачило надовше.", "AutoBattery", false); ModePick("BatteryMode", .quiet).padding(.top, 8); Line() }
                 Toggler("Вночі", "", "AutoNight", false)
-                HStack(spacing: 8) { Text("з").t(); TimePick("NightFrom", 1320); Text("до").t(); TimePick("NightTo", 420) }.padding(.top, 8)
+                HStack(spacing: 8) { Text("з").t(13, .regular, C.ink2); TimePick("NightFrom", 1320); Text("до").t(13, .regular, C.ink2); TimePick("NightTo", 420) }.padding(.top, 8)
                 ModePick("NightMode", .quiet).padding(.top, 8)
             }
             Card("Захист") {
@@ -536,14 +551,14 @@ struct EnergyPage: View {
     @State private var tariff = F.n(Prefs.num("Tariff", 4.32), 2)
     var body: some View {
         let k = e.days[F.day(Date())]?.kwh ?? 0, w = e.watts(e.s), n = 14
-        let vals = (0..<n).reversed().map { i -> (Date, Double) in let d = Date().addingTimeInterval(-Double(i) * 86400); return (d, e.days[F.day(d)]?.kwh ?? 0) }, mx = max(0.001, vals.map { $0.1 }.max()!)
+        let vals = (0..<n).reversed().map { i -> (Date, Double) in let d = Date().addingTimeInterval(-Double(i) * 86400); return (d, e.days[F.day(d)]?.kwh ?? 0) }, mx = max(0.000001, vals.map { $0.1 }.max()!), big = mx >= 1      // удень ноутбук бере десятки Вт·год
         VStack(spacing: 16) {
             Hero(icon: "bolt.fill", color: C.hex(0xD9730D), title: "Сьогодні \(F.n(k * e.tariff, 2)) ₴", sub: "Зараз \(w.1 ? "" : "≈ ")\(F.watt(w.0))" + (w.1 ? ", за датчиком самого Mac." : ", приблизно: датчика споживання на цьому Mac не видно."))
-            Card { Stats([Stat("Сьогодні", "\(F.n(k, 2)) кВт·год"), Stat("Цей місяць", "\(F.n(e.monthKwh, 1)) кВт·год"), Stat("Прогноз на місяць", e.monthForecast.map { "≈ \(Int(($0 * e.tariff).rounded())) ₴" } ?? "мало даних")]) }
-            Card("Останні 14 днів", "кВт·год") {
+            Card { Stats([Stat("Сьогодні", F.energy(k)), Stat("Цей місяць", F.energy(e.monthKwh)), Stat("Прогноз на місяць", e.monthForecast.map { "≈ \(Int(($0 * e.tariff).rounded())) ₴" } ?? "через 3 дні")]) }
+            Card("Останні 14 днів", big ? "кВт·год" : "Вт·год") {
                 HStack(alignment: .bottom, spacing: 6) { ForEach(0..<n, id: \.self) { i in
                     VStack(spacing: 5) {
-                        Text(vals[i].1 > 0 ? F.n(vals[i].1, 2) : "").t(10, .regular, C.ink2).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(vals[i].1 > 0 ? (big ? F.n(vals[i].1, 2) : F.n(vals[i].1 * 1000, vals[i].1 < 0.01 ? 1 : 0)) : "").t(10, .regular, C.ink2).lineLimit(1).minimumScaleFactor(0.6)
                         RoundedRectangle(cornerRadius: 4).fill(i == n - 1 ? C.blue : C.blue.opacity(0.45)).frame(height: max(2, 90 * CGFloat(vals[i].1 / mx)))
                         Text(F.ua(vals[i].0, "d")).t(11, .regular, C.ink2)
                     }.frame(maxWidth: .infinity)

@@ -292,7 +292,7 @@ struct Root: View {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 3) { Text(Nav.secs[nav.sec].0).t(26, .bold); Text(Nav.notes[nav.sec]).t(13, .regular, C.ink2) }
                             Spacer()
-                            Pick(items: [(Look.light, "☀︎"), (.dark, "☾"), (.glass, "◇")], sel: th.look) { th.set($0) }.frame(width: 120).help("Тема: світла, темна, скло")
+                            ThemePick()
                         }
                         let s = visible
                         if s.count > 1 { Pick(items: s.map { ($0.0, $0.1) }, sel: nav.sub) { nav.sub = $0 }.frame(maxWidth: 560) }
@@ -351,14 +351,19 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
     var win: NSWindow!, item: NSStatusItem?, angle = 0.0, spin: Timer?
 
     static func fan(_ size: CGFloat, _ angle: Double, _ color: NSColor) -> NSImage {
-        let i = NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+        NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             c.translateBy(x: size / 2, y: size / 2); c.rotate(by: CGFloat(angle)); c.translateBy(x: -size / 2, y: -size / 2)
             c.addPath(FanShape().path(in: r).cgPath); c.setFillColor(color.cgColor); c.fillPath()
             return true
         }
-        return i
     }
+    // Лопатей чотири, тож за чверть оберту картинка повторюється: малюємо кадри один раз і далі лише міняємо їх.
+    static let frames = 18
+    static let barFrames: [NSImage] = (0..<frames).map { let i = fan(16, -Double($0) / Double(frames) * .pi / 2, .black); i.isTemplate = true; return i }
+    static let dockFrames: [NSImage] = (0..<frames).map { k in
+        let i = NSImage(size: NSSize(width: 128, height: 128)); i.lockFocus(); icon(128, -Double(k) / Double(frames) * .pi / 2).draw(in: NSRect(x: 0, y: 0, width: 128, height: 128)); i.unlockFocus(); return i }
+    static func index(_ a: Double) -> Int { let q = Double.pi / 2, m = (-a).truncatingRemainder(dividingBy: q) / q; return min(frames - 1, max(0, Int(m * Double(frames)))) }
     static func icon(_ s: CGFloat, _ angle: Double) -> NSImage {
         NSImage(size: NSSize(width: s, height: s), flipped: false) { r in
             let b = NSBezierPath(roundedRect: r.insetBy(dx: s * 0.09, dy: s * 0.09), xRadius: s * 0.19, yRadius: s * 0.19)
@@ -421,16 +426,15 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
         let temp = Prefs.bool("BarTemp", true) ? (e.s.hot.map { " \(Int($0))°" } ?? "") : ""
         // На спокійному Mac значок оновлюється рідше, щоб сам не витрачав заряд.
         if ticks % (e.s.cpu > 30 ? 1 : 3) == 0, spinOn || temp != lastBar || ticks < 4 {
-            let i = Windows.fan(16, angle, .black); i.isTemplate = true
-            item?.button?.image = i
+            item?.button?.image = Windows.barFrames[Windows.index(angle)]
             if temp != lastBar || ticks < 4 { item?.button?.title = temp; lastBar = temp }
         }
-        if win.isVisible, ticks % 5 == 0 { Windows.dock(false) }
+        if win.isVisible, win.occlusionState.contains(.visible), ticks % 5 == 0 { Windows.dock(false) }
     }
     static func bar() { me.lastBar = "-" }
     static func dock(_ force: Bool) {
         let on = Prefs.bool("DockSpin", true) && !Engine.shared.eco
-        if on { NSApp.applicationIconImage = icon(128, me.angle) } else if force { NSApp.applicationIconImage = nil }
+        if on { NSApp.applicationIconImage = dockFrames[index(me.angle)] } else if force { NSApp.applicationIconImage = nil }
     }
 
     func menuNeedsUpdate(_ m: NSMenu) {
@@ -474,10 +478,22 @@ enum Shots {
         w.orderFrontRegardless()
         var jobs: [(Look, Int, Int, CGFloat)] = []
         for s in 0..<Nav.secs.count { for u in 0..<max(1, Nav.subs(s).count) { jobs.append((.light, s, u, 960)) } }
-        for l in [Look.dark, .glass] { for s in [0, 2, 8] { jobs.append((l, s, 0, 960)) } }
-        jobs.append((.light, 0, 0, 1400))
+        for l in [Look.dark, .glass] { for s in [0, 2, 5, 8] { jobs.append((l, s, 0, 960)) } }
+        for s in [0, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 2, 1, 1400))
+        func save(_ v: NSView, _ name: String, wait: Bool) {
+            let x = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+            x.appearance = NSAppearance(named: .aqua); x.contentView = v; x.orderFrontRegardless()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                if let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: r); try? r.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png")) }
+                exit(0)
+            }
+        }
         func next() {
-            guard !jobs.isEmpty else { exit(0) }
+            guard !jobs.isEmpty else {
+                Theme.shared.set(.light)
+                save(NSHostingView(rootView: HStack(spacing: 20) { TimeGrid(value: 22 * 60) { _ in }; VStack(spacing: 14) { ForEach(Games.all.filter { $0.steam == nil }) { Cover(g: $0, w: 200) } } }.padding(20).background(C.bg)), "light-time", wait: true)
+                return
+            }
             let j = jobs.removeFirst()
             w.setFrame(NSRect(x: 0, y: 0, width: j.3, height: 1150), display: true)
             Theme.shared.set(j.0); Windows.nav.go(j.1, j.2)

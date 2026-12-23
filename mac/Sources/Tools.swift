@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import Darwin
+import ImageIO
 
 // ── Очищення ──
 struct CleanItem: Identifiable {
@@ -401,14 +402,75 @@ final class SpeedTest: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
 struct Game: Identifiable {
     var name: String, steam: Int?, weight: Int        // weight: 1 — важка, -1 — легка
     var apps: [String] = []
+    var store: String? = nil      // номер у Microsoft Store — обкладинка для ігор, яких немає в Steam
+    var page: String? = nil       // офіційна сторінка гри з картинкою для соцмереж
     var id: String { name }
 }
+/// Обкладинки: Steam, каталог Microsoft Store або офіційна сторінка гри. Завантажуються раз і лежать у папці програми.
+enum Covers {
+    private static let q = DispatchQueue(label: "covers", qos: .utility, attributes: .concurrent)
+    static let direct = ["Minecraft": "https://store-images.s-microsoft.com/image/apps.415.13510798885735219.53a3b855-fde7-4304-925c-9db1cd1c34a8.b07e27c9-cdb1-4433-982b-7df0888f871c",
+                         "World of Warcraft": "https://blz-contentstack-images.akamaized.net/v3/assets/blt9c12f249ac15c7ec/bltb5a24e5ab1e2cfb0/6a88e3589b942efdb6f74110/wow-thumbnail-homepage.jpg"]
+    static func file(_ g: Game) -> URL { App.support.appendingPathComponent("cover-\(g.steam.map(String.init) ?? g.name.filter { $0.isLetter || $0.isNumber }).jpg") }
+
+    static func get(_ g: Game, _ done: @escaping (NSImage) -> Void) {
+        q.async {
+            if let i = NSImage(contentsOf: file(g)) { ui { done(i) }; return }
+            guard let d = download(g), let i = shrink(d) else { return }
+            try? i.data.write(to: file(g))
+            ui { done(i.image) }
+        }
+    }
+    static func download(_ g: Game) -> Data? {
+        for u in sources(g) { if let d = fetch(u), NSImage(data: d) != nil { return d } }
+        return nil
+    }
+    private static func sources(_ g: Game) -> [String] {
+        var r: [String] = []
+        if let s = g.steam {
+            r.append("https://shared.steamstatic.com/store_item_assets/steam/apps/\(s)/header.jpg")
+            r += match(fetch("https://store.steampowered.com/api/appdetails?appids=\(s)&filters=basic"), #""header_image"\s*:\s*"([^"]+)""#)
+        }
+        if let s = g.store, let d = fetch("https://displaycatalog.mp.microsoft.com/v7.0/products?market=US&languages=en-us&bigIds=\(s)") {
+            for kind in ["TitledHeroArt", "SuperHeroArt"] {
+                for o in match(d, "(\\{[^{}]*\"ImagePurpose\"\\s*:\\s*\"\(kind)\"[^{}]*\\})") { r += match(Data(o.utf8), #""Uri"\s*:\s*"([^"]+)""#).map { $0.hasPrefix("//") ? "https:" + $0 + "?w=960" : $0 } }
+            }
+        }
+        if let p = g.page { r += match(fetch(p), #"property="og:image"[^>]*content="([^"]+)""#) }
+        if let d = direct[g.name] { r.append(d) }
+        return r
+    }
+    private static func match(_ d: Data?, _ pattern: String) -> [String] {
+        guard let d = d, let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let s = String(decoding: d, as: UTF8.self)
+        return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range(at: 1), in: s).map { String(s[$0]).replacingOccurrences(of: "\\/", with: "/") } }
+    }
+    private static func fetch(_ s: String) -> Data? {
+        guard let u = URL(string: s), u.scheme == "https" else { return nil }
+        var out: Data?
+        let sem = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: URLRequest(url: u, timeoutInterval: 20)) { d, r, _ in
+            if (r as? HTTPURLResponse)?.statusCode == 200, let d = d, d.count < 16 << 20 { out = d }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 25)
+        return out
+    }
+    /// Зменшити до 480 точок завширшки, щоб список не тримав у пам'яті великі картинки.
+    private static func shrink(_ d: Data) -> (image: NSImage, data: Data)? {
+        guard let s = CGImageSourceCreateWithData(d as CFData, nil),
+              let c = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 480, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary),
+              let j = NSBitmapImageRep(cgImage: c).representation(using: .jpeg, properties: [.compressionFactor: 0.85]), let i = NSImage(data: j) else { return nil }
+        return (i, j)
+    }
+}
+
 enum Games {
     static let all: [Game] = [
-        Game(name: "Minecraft", steam: nil, weight: -1, apps: ["Minecraft", "Prism Launcher", "TLauncher"]),
-        Game(name: "Roblox", steam: nil, weight: -1, apps: ["Roblox"]),
-        Game(name: "Dota 2", steam: 570, weight: 0), Game(name: "League of Legends", steam: nil, weight: -1, apps: ["League of Legends", "Riot Client"]),
-        Game(name: "World of Warcraft", steam: nil, weight: 0, apps: ["World of Warcraft"]),
+        Game(name: "Minecraft", steam: nil, weight: -1, apps: ["Minecraft", "Prism Launcher", "TLauncher"], store: "9NBLGGH2JHXJ"),
+        Game(name: "Roblox", steam: nil, weight: -1, apps: ["Roblox"], store: "9NBLGGGZM6WM"),
+        Game(name: "Dota 2", steam: 570, weight: 0), Game(name: "League of Legends", steam: nil, weight: -1, apps: ["League of Legends", "Riot Client"], store: "9PB301R051CQ"),
+        Game(name: "World of Warcraft", steam: nil, weight: 0, apps: ["World of Warcraft"], page: "https://worldofwarcraft.blizzard.com/en-us/"),
         Game(name: "Baldur's Gate 3", steam: 1086940, weight: 1), Game(name: "Cyberpunk 2077", steam: 1091500, weight: 1),
         Game(name: "No Man's Sky", steam: 275850, weight: 1), Game(name: "Resident Evil Village", steam: 1196590, weight: 1, apps: ["Resident Evil Village"]),
         Game(name: "Resident Evil 4", steam: 2050650, weight: 1, apps: ["Resident Evil 4"]), Game(name: "Valheim", steam: 892970, weight: 0),

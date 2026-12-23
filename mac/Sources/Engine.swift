@@ -163,6 +163,7 @@ final class Engine: ObservableObject {
     @Published var modeError: String?
     @Published var awake = false
     @Published var ready = false
+    var watchProcs = false                 // відкрито список програм
     var fast = false                       // відкрите вікно: частіше оновлювати
 
     private let sampler = Sampler(), q = DispatchQueue(label: "sampler", qos: .utility)
@@ -202,7 +203,7 @@ final class Engine: ObservableObject {
         let slow = !fast && (eco ? tick % 5 != 0 : tick % 2 != 0)
         if slow { return }
         let snap = sampler.sample()
-        let ps: [Proc]? = tick % (fast ? 2 : 10) == 0 ? Proc.list() : nil
+        let ps: [Proc]? = tick % (watchProcs ? 2 : 10) == 0 ? Proc.list() : nil
         ui { self.take(snap, ps) }
     }
 
@@ -412,7 +413,7 @@ enum Summary {
     static func text(_ e: Engine) -> String {
         let k = e.kwh(last: 7)
         let v = (0..<7).compactMap { e.days[F.day(Date().addingTimeInterval(-Double($0) * 86400))] }
-        return "Працював \(F.time(v.reduce(0) { $0 + $1.sec })), найвища температура \(F.deg(v.map { $0.maxTemp }.max())), електрика \(F.n(k, 1)) кВт·год ≈ \(F.n(k * e.tariff, 2)) ₴."
+        return "Працював \(F.time(v.reduce(0) { $0 + $1.sec })), найвища температура \(F.deg(v.map { $0.maxTemp }.max())), електрика \(F.energy(k)) ≈ \(F.n(k * e.tariff, 2)) ₴."
     }
     static func check(_ e: Engine) {
         guard Prefs.bool("Weekly", true) else { return }

@@ -62,6 +62,8 @@ enum F {
     static func pct(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))%" } ?? "—" }
     static func watt(_ v: Double?) -> String { v.map { $0 < 10 ? n($0, 1) + " Вт" : "\(Int($0.rounded())) Вт" } ?? "—" }
     static func n(_ v: Double, _ digits: Int) -> String { String(format: "%.\(digits)f", v).replacingOccurrences(of: ".", with: ",") }
+    /// Електрика: малі числа — у Вт·год, щоб не бачити «0,00 кВт·год».
+    static func energy(_ k: Double) -> String { k < 0.1 ? n(k * 1000, k < 0.01 ? 1 : 0) + " Вт·год" : n(k, 2) + " кВт·год" }
     static func bytes(_ b: Double) -> String {
         if b >= 1e9 { return n(b / 1e9, b >= 1e11 ? 0 : 1) + " ГБ" }      // десяткові ГБ, як у Finder
         if b >= 1e6 { return "\(Int((b / 1e6).rounded())) МБ" }

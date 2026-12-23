@@ -65,7 +65,22 @@ extension View {
     func t(_ size: CGFloat = 13, _ w: Font.Weight = .regular, _ c: Color? = nil) -> some View { font(.system(size: size, weight: w)).foregroundColor(c ?? C.ink) }
 }
 
+private struct FillKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var fillCard: Bool { get { self[FillKey.self] } set { self[FillKey.self] = newValue } } }
+
+/// Тло картки. У темі «Скло» — напівпрозоре, зі світлим відблиском по верхньому краю.
+struct Plate: View {
+    var body: some View {
+        let r = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        if C.l == .glass {
+            r.fill(LinearGradient(gradient: Gradient(colors: [C.hex(0xFFFFFF, 0.17), C.hex(0xFFFFFF, 0.07)]), startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(r.strokeBorder(LinearGradient(gradient: Gradient(colors: [C.hex(0xFFFFFF, 0.50), C.hex(0xFFFFFF, 0.10), C.hex(0xFFFFFF, 0.20)]), startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        } else { r.fill(C.card).overlay(r.strokeBorder(C.line, lineWidth: 1)) }
+    }
+}
+
 struct Card<V: View>: View {
+    @Environment(\.fillCard) var fill
     var title: String?, sub: String?
     @ViewBuilder var content: () -> V
     init(_ title: String? = nil, _ sub: String? = nil, @ViewBuilder content: @escaping () -> V) { self.title = title; self.sub = sub; self.content = content }
@@ -79,9 +94,8 @@ struct Card<V: View>: View {
                 }.padding(.horizontal, 4)
             }
             VStack(alignment: .leading, spacing: 0, content: content)
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(C.card))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(C.line, lineWidth: 1))
+                .padding(16).frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
+                .background(Plate())
         }
     }
 }
@@ -102,8 +116,7 @@ struct Hero: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(C.card))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(C.line, lineWidth: 1))
+        .padding(16).background(Plate())
     }
 }
 struct Bar: View {
@@ -236,7 +249,7 @@ struct Cols<A: View, B: View>: View {
     var a: A, b: B
     init(@ViewBuilder _ c: () -> TupleView<(A, B)>) { let v = c().value; a = v.0; b = v.1 }
     var body: some View {
-        if nav.wide { HStack(alignment: .top, spacing: 16) { a.frame(maxWidth: .infinity); b.frame(maxWidth: .infinity) } } else { VStack(spacing: 16) { a; b } }
+        if nav.wide { HStack(alignment: .top, spacing: 16) { a.frame(maxWidth: .infinity); b.frame(maxWidth: .infinity) }.environment(\.fillCard, true).fixedSize(horizontal: false, vertical: true) } else { VStack(spacing: 16) { a; b } }
     }
 }
 
@@ -244,4 +257,62 @@ func confirm(_ title: String, _ text: String, _ yes: String) -> Bool {
     let a = NSAlert(); a.messageText = title; a.informativeText = text
     a.addButton(withTitle: yes); a.addButton(withTitle: "Скасувати")
     return a.runModal() == .alertFirstButtonReturn
+}
+
+/// Піктограма «Скло»: прозора пластинка з двома відблисками.
+struct GlassIcon: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(LinearGradient(gradient: Gradient(colors: [Color.primary.opacity(0.35), Color.primary.opacity(0.05)]), startPoint: .topLeading, endPoint: .bottomTrailing))
+            Path { p in p.move(to: CGPoint(x: 4, y: 8.5)); p.addLine(to: CGPoint(x: 8.5, y: 4)); p.move(to: CGPoint(x: 6.5, y: 11)); p.addLine(to: CGPoint(x: 11, y: 6.5)) }
+                .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+            RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(lineWidth: 1.4)
+        }.frame(width: 15, height: 15)
+    }
+}
+struct ThemePick: View {
+    @ObservedObject var th = Theme.shared
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Look.allCases, id: \.self) { l in
+                let on = th.look == l
+                Button(action: { th.set(l) }) {
+                    Group {
+                        if l == .glass { GlassIcon() } else { Image(systemName: l == .light ? "sun.max.fill" : "moon.fill").font(.system(size: 13, weight: .medium)) }
+                    }.foregroundColor(on ? .white : C.ink2).frame(width: 36, height: 28).background(Capsule().fill(on ? C.hex(0x0071E3) : Color.clear)).contentShape(Capsule())
+                }.buttonStyle(PlainButtonStyle()).help(l == .light ? "Світла тема" : l == .dark ? "Темна тема" : "Тема «Скло»").accessibilityLabel(Text(l == .light ? "Світла тема" : l == .dark ? "Темна тема" : "Тема «Скло»"))
+            }
+        }.padding(3).background(Capsule().fill(C.field))
+    }
+}
+
+/// Значки програм: система віддає їх повільно, тому кожен беремо один раз.
+enum Icons {
+    private static var cache: [String: NSImage] = [:]
+    static func of(_ path: String) -> NSImage {
+        if let i = cache[path] { return i }
+        let i = NSWorkspace.shared.icon(forFile: path)
+        cache[path] = i
+        return i
+    }
+}
+
+/// Вибір часу: година й хвилини кнопками.
+struct TimeGrid: View {
+    var value: Int, act: (Int) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Година").t(12, .semibold, C.ink2)
+            grid(Array(0..<24), value / 60) { act($0 * 60 + value % 60) }
+            Text("Хвилини").t(12, .semibold, C.ink2).padding(.top, 4)
+            grid(Array(stride(from: 0, to: 60, by: 5)), value % 60) { act(value / 60 * 60 + $0) }
+        }.padding(14).frame(width: 268)
+    }
+    func grid(_ v: [Int], _ sel: Int, _ f: @escaping (Int) -> Void) -> some View {
+        VStack(spacing: 4) { ForEach(0..<(v.count / 6), id: \.self) { r in HStack(spacing: 4) { ForEach(0..<6) { c in
+            let n = v[r * 6 + c], on = n == sel
+            Button(action: { f(n) }) { Text(String(format: "%02d", n)).font(.system(size: 13, weight: on ? .bold : .medium).monospacedDigit()).foregroundColor(on ? .white : C.ink).frame(width: 36, height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? C.hex(0x0071E3) : C.field)).contentShape(Rectangle()) }.buttonStyle(PlainButtonStyle())
+        } } } }
+    }
 }
