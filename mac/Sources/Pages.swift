@@ -431,10 +431,10 @@ struct Cover: View {
     var g: Game, w: CGFloat
     @State private var img: NSImage?
     var body: some View {
-        ZStack {
+        ZStack(alignment: g.store == nil ? .center : .top) {
             LinearGradient(gradient: Gradient(colors: [C.hex(0x3A7BD5), C.hex(0x1B3A6B)]), startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let i = img { Image(nsImage: i).resizable().scaledToFill() } else { Image(systemName: "gamecontroller.fill").font(.system(size: w * 0.2)).foregroundColor(Color.white.opacity(0.9)) }
-        }.frame(width: w, height: w * 0.467).clipShape(RoundedRectangle(cornerRadius: max(5, w * 0.04), style: .continuous)).onAppear(perform: load)
+            if let i = img { Image(nsImage: i).resizable().scaledToFill() } else { Image(systemName: "gamecontroller.fill").font(.system(size: w * 0.2)).foregroundColor(Color.white.opacity(0.9)).frame(width: w, height: w * 0.467) }
+        }.frame(width: w, height: w * 0.467, alignment: g.store == nil ? .center : .top).clipShape(RoundedRectangle(cornerRadius: max(5, w * 0.04), style: .continuous)).onAppear(perform: load)
     }
     func load() {
         guard img == nil else { return }
