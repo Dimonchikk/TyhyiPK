@@ -297,9 +297,10 @@ struct SensorsPage: View {
             Card("Температура", "за останні 10 хвилин") {
                 let v = e.history.flatMap { [$0.1, $0.2].compactMap { $0 } }
                 if v.isEmpty { Text("Немає даних.").t(13, .regular, C.ink2) } else {
-                    let now = Date(), lo = max(0, ((v.min()! - 5) / 10).rounded(.down) * 10), hi = ((v.max()! + 5) / 10).rounded(.up) * 10
-                    Chart(lines: [(pts(now) { $0.1 }, C.blue), (pts(now) { $0.2 }, C.purple)], lo: lo, hi: hi, unit: "°").frame(height: 150)
-                    HStack(spacing: 16) { Dot(C.blue, "Процесор"); if e.s.gpuTemp != nil { Dot(C.purple, "Відеоядра") } }.padding(.top, 8)
+                    let now = Date(), low = ((v.min()! - 3) / 10).rounded(.down) * 10, hi = ((v.max()! + 3) / 10).rounded(.up) * 10
+                    let lo = hi - low > 60 && Int(hi - low) % 20 != 0 ? low - 10 : low
+                    HStack(spacing: 18) { Dot(C.blue, "Процесор \(F.deg(e.s.cpuTemp))"); if e.s.gpuTemp != nil { Dot(C.purple, "Відеоядра \(F.deg(e.s.gpuTemp))") } }.padding(.bottom, 10)
+                    Chart(lines: [(pts(now) { $0.1 }, C.blue), (pts(now) { $0.2 }, C.purple)], lo: lo, hi: hi, unit: "°", step: hi - lo > 60 ? 20 : 10, x: ["10 хв тому", "5 хв", "зараз"]).frame(height: 190)
                 }
             }
         }

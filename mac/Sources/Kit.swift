@@ -219,25 +219,37 @@ struct Pill: View {
 struct Chart: View {
     var lines: [([(Double, Double)], Color)]          // x 0…1, y у справжніх одиницях
     var lo: Double, hi: Double, unit: String
+    var step: Double? = nil                           // крок сітки; без нього — три лінії
+    var x: [String] = []                              // підписи під графіком, зліва направо
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width - 36, h = g.size.height - 8
+            let w = g.size.width - 36, h = g.size.height - (x.isEmpty ? 8 : 28)
+            let n = step.map { max(1, Int(((hi - lo) / $0).rounded())) } ?? 2
             ZStack(alignment: .topLeading) {
-                ForEach(0..<3) { i in
-                    let v = hi - (hi - lo) * Double(i) / 2, y = 4 + h * CGFloat(i) / 2
+                ForEach(0..<(n + 1), id: \.self) { i in
+                    let v = hi - (hi - lo) * Double(i) / Double(n), y = 4 + h * CGFloat(i) / CGFloat(n)
                     Rectangle().fill(C.line).frame(width: w, height: 1).offset(x: 36, y: y)
                     Text("\(Int(v.rounded()))\(unit)").t(11, .regular, C.ink2).offset(y: y - 7)
                 }
                 ForEach(0..<lines.count, id: \.self) { n in
-                    Path { p in
-                        for (i, q) in lines[n].0.enumerated() {
-                            let pt = CGPoint(x: 36 + w * CGFloat(q.0), y: 4 + h * CGFloat((hi - min(hi, max(lo, q.1))) / max(0.001, hi - lo)))
-                            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                        }
-                    }.stroke(lines[n].1, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    if lines[n].0.count > 1 { area(lines[n].0, w, h).fill(lines[n].1.opacity(0.16)) }
+                    path(lines[n].0, w, h).stroke(lines[n].1, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
+                if !x.isEmpty {
+                    HStack(spacing: 0) { ForEach(0..<x.count, id: \.self) { i in Text(x[i]).t(11, .regular, C.ink2); if i < x.count - 1 { Spacer(minLength: 4) } } }
+                        .frame(width: w).offset(x: 36, y: h + 11)
                 }
             }
         }
+    }
+    func pt(_ q: (Double, Double), _ w: CGFloat, _ h: CGFloat) -> CGPoint { CGPoint(x: 36 + w * CGFloat(q.0), y: 4 + h * CGFloat((hi - min(hi, max(lo, q.1))) / max(0.001, hi - lo))) }
+    func path(_ v: [(Double, Double)], _ w: CGFloat, _ h: CGFloat) -> Path {
+        Path { p in for (i, q) in v.enumerated() { if i == 0 { p.move(to: pt(q, w, h)) } else { p.addLine(to: pt(q, w, h)) } } }
+    }
+    func area(_ v: [(Double, Double)], _ w: CGFloat, _ h: CGFloat) -> Path {
+        var p = path(v, w, h)
+        p.addLine(to: CGPoint(x: 36 + w * CGFloat(v[v.count - 1].0), y: 4 + h)); p.addLine(to: CGPoint(x: 36 + w * CGFloat(v[0].0), y: 4 + h)); p.closeSubpath()
+        return p
     }
 }
 struct Dot: View { var c: Color, s: String; init(_ c: Color, _ s: String) { self.c = c; self.s = s }
