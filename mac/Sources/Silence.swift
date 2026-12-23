@@ -293,7 +293,7 @@ struct SoundsPage: View {
         return VStack(alignment: .leading, spacing: 6) {
             Button(action: { s.toggle(i) }) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: CalmSynth.icons[i]).font(.system(size: 20, weight: .medium)).foregroundColor(on ? .white : c).frame(height: 26)
+                    Image(systemName: CalmSynth.icons[i]).font(.system(size: 20, weight: .medium)).foregroundColor(on || Theme.shared.look == .glass ? .white : c).frame(height: 26)
                     Text(CalmSynth.names[i]).t(14, .semibold, on ? .white : nil).lineLimit(1).minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(PlainButtonStyle()).accessibilityLabel(Text(CalmSynth.names[i] + (on ? ", грає" : "")))
