@@ -19,6 +19,13 @@ jobs:
         run: ./mac/build.sh
       - name: Перевірити датчики й списки
         run: '"mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --probe'
+      - name: Справжній запуск на 25 секунд
+        run: |
+          open "mac/build/Тихий ПК.app"; sleep 25
+          P=$(pgrep -x TyhyiPK) || { echo "::error::програма закрилася"; ls ~/Library/Logs/DiagnosticReports; exit 1; }
+          ps -o pid,pcpu,rss,comm -p $P; ls ~/Library/Application\ Support/TyhyiPK || true
+          osascript -e 'tell application id "ua.brychnik.tyhyipk" to quit' || kill $P; sleep 3
+          pgrep -x TyhyiPK && { echo "::error::програма не закрилася"; exit 1; } || echo "launch ok"
       - name: Знімки вікон
         continue-on-error: true
         timeout-minutes: 3
@@ -37,3 +44,29 @@ jobs:
         with:
           name: shots-${{ matrix.os }}
           path: mac/build/shots
+  # Чернетка релізу mac-X — лише коли в описі коміту є «[реліз]». Попередній реліз (prerelease) не стає «Latest»,
+  # тому програма для Windows і сайт його не беруть. Опублікований реліз не змінюється.
+  release:
+    needs: build
+    if: contains(github.event.head_commit.message, '[реліз]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TyhyiPK-mac-macos-15-intel
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' mac/Sources/Core.swift); TAG="mac-$VER"
+          awk -v v="## $VER" '$0==v{f=1;next} /^## /{if(f)exit} f' mac/CHANGES.md > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ] || { echo "::error::$TAG уже опубліковано"; exit 1; }
+            gh release edit "$TAG" --target "$GITHUB_SHA" --notes-file notes.md --prerelease
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --draft --prerelease --target "$GITHUB_SHA" --title "Тихий ПК $VER для Mac" --notes-file notes.md
+          fi

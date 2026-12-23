@@ -528,6 +528,12 @@ enum Main {
         let c = Crashes.scan(); print("crashes \(c.panics.count) \(c.apps.count)")
         for i in Cleaner.items() { let u = i.paths(); print("clean \(i.id): \(u.count), allowed \(u.filter(Cleaner.allowed).count), \(F.bytes(u.reduce(0) { $0 + sizeOf($1) }))") }
         for u in ["", "Library", "Library/Caches", "Documents/x/y", "Library/Keychains/x", "../x/y"] { precondition(!Cleaner.allowed(App.home.appendingPathComponent(u)), "запобіжник: \(u)") }
+        // Очищення справді видаляє дозволене й не чіпає решту.
+        let t = App.home.appendingPathComponent("Library/Caches/tyhyi-test/a"), keep = App.home.appendingPathComponent("tyhyi-keep")
+        try? FileManager.default.createDirectory(at: t, withIntermediateDirectories: true); try? Data([1]).write(to: keep)
+        let bad = Cleaner.clean(CleanItem(id: "t", title: "", note: "", paths: { [t.deletingLastPathComponent(), keep] }))
+        precondition(bad == 1 && !FileManager.default.fileExists(atPath: t.path) && FileManager.default.fileExists(atPath: keep.path), "очищення")
+        try? FileManager.default.removeItem(at: keep)
         precondition(Updater.newer("1.10", "1.9") && !Updater.newer("1.0", "1.0"))
         print("probe ok")
     }

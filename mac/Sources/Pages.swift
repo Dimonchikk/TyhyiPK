@@ -258,7 +258,7 @@ struct HelperPage: View {
                 }
             }
             if h.typing { Text("Дивлюся…").t(13, .regular, C.ink2).padding(.leading, 14) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8)], alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 215), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(Helper.chips, id: \.self) { c in Btn(c) { h.ask(c, e, nav) } }
             }.padding(.top, 6)
             HStack {
@@ -321,7 +321,7 @@ struct BatteryPage: View {
                         Stats([Stat("Заряд", "\(b.percent)%"), Stat(b.charging ? "До повного" : "Вистачить", b.minutes.map { F.time(Double($0) * 60) } ?? (b.plugged ? "від мережі" : "рахую")), Stat("Споживання", b.plugged ? "—" : F.watt(b.watts))])
                         Bar(value: Double(b.percent) / 100, color: b.percent <= 20 ? C.red : C.green).frame(height: 8).padding(.top, 14)
                     }
-                    Card("Здоров'я") { Stats([Stat("Макс. ємність", F.pct(b.health)), Stat("Цикли", "\(b.cycles)"), Stat("Температура", F.deg(b.temp))]); Text("\(b.fullMah) з \(b.designMah) мА·год").t(12, .regular, C.ink2).padding(.top, 10) }
+                    Card("Здоров'я") { Stats([Stat("Макс. ємність", F.pct(b.health)), Stat("Цикли", "\(b.cycles)"), Stat("Температура", F.deg(b.temp))]); Text(verbatim: "\(b.fullMah) з \(b.designMah) мА·год").t(12, .regular, C.ink2).padding(.top, 10) }
                 }
                 Card("Як зношується батарея", "максимальна ємність з часом") {
                     if let f = e.bat.first.flatMap({ F.date($0.day) }), let l = e.bat.last.flatMap({ F.date($0.day) }), l.timeIntervalSince(f) >= 14 * 86400 {
