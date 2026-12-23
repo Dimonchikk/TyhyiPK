@@ -10,12 +10,13 @@ if not token or not chat:
     sys.exit(0)
 
 rel = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/releases/tags/{tag}"]))
-version = tag.lstrip("vV")
+mac = tag.startswith("mac-")          # реліз для Mac: свій список змін, свій файл
+version = tag[4:] if mac else tag.lstrip("vV")
 body = (rel.get("body") or "").replace("\r", "")
 # Якщо в CHANGES.md є розділ «## версія» — беремо список змін звідти (він повніший за опис старих релізів).
 try:
     section, inside = [], False
-    for l in open("CHANGES.md", encoding="utf-8").read().replace("\r", "").split("\n"):
+    for l in open("mac/CHANGES.md" if mac else "CHANGES.md", encoding="utf-8").read().replace("\r", "").split("\n"):
         if l.startswith("## "):
             if inside:
                 break
@@ -34,14 +35,14 @@ def fmt(line):
     t = html.escape(line.strip())
     if t.startswith("- ") or t.startswith("* "):
         t = "• " + t[2:]
-    return t
+    return t.replace("**", "")
 
 user = repo.split("/")[0].lower()
 name = repo.split("/")[1]
 site = f"https://{user}.github.io/{name}/"
-download = f"https://github.com/{repo}/releases/download/{tag}/Tykhyi-PK-setup.exe"
+download = f"https://github.com/{repo}/releases/download/{tag}/{'TyhyiPK-mac.dmg' if mac else 'Tykhyi-PK-setup.exe'}"
 
-text = f"🌀 <b>Тихий ПК {html.escape(version)}</b>\n\n<b>Що нового:</b>\n" + "\n".join(fmt(l) for l in lines)
+text = f"🌀 <b>Тихий ПК {html.escape(version)}{" для Mac" if mac else ""}</b>\n\n<b>Що нового:</b>\n" + "\n".join(fmt(l) for l in lines)
 text += "\n\nУ програмі натисни «Шукати оновлення» внизу меню — або завантаж інсталятор кнопкою нижче."
 
 payload = {
