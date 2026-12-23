@@ -287,23 +287,28 @@ struct Root: View {
             }.padding(.horizontal, 12).padding(.top, 40).padding(.bottom, 14).frame(width: 206).background(C.side)
             Rectangle().fill(C.line).frame(width: 1)
             GeometryReader { g in
-                ScrollView {
+                Group { if nav.sec == 1 {      // чат займає всю висоту, поле вводу завжди внизу
+                    VStack(alignment: .leading, spacing: 10) { header; HelperPage() }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else { ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 3) { Text(Nav.secs[nav.sec].0).t(26, .bold); Text(Nav.notes[nav.sec]).t(13, .regular, C.ink2) }
-                            Spacer()
-                            ThemePick()
-                        }
+                        header
                         let s = visible
                         if s.count > 1 { Pick(items: s.map { ($0.0, $0.1) }, sel: nav.sub) { nav.sub = $0 }.frame(maxWidth: 560) }
                         page.id("\(nav.sec)-\(nav.sub)-\(th.look.rawValue)")
                     }.padding(24).frame(maxWidth: 1240).frame(maxWidth: .infinity)
-                }.id("\(nav.sec)-\(nav.sub)")
+                }.id("\(nav.sec)-\(nav.sub)") } }
                 .onAppear { nav.wide = g.size.width > 900 }.onChange(of: g.size.width) { nav.wide = $0 > 900 }
             }.padding(.top, 14)
         }
-        .background(Group { if th.look == .glass { ZStack { Blur(); C.bg } } else { C.bg } })
+        .background(Group { if th.look == .glass { ZStack { Blur(); C.bg; Ambient() } } else { C.bg } })
         .edgesIgnoringSafeArea(.top).frame(minWidth: 860, minHeight: 600)
+    }
+    var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) { Text(Nav.secs[nav.sec].0).t(26, .bold); Text(Nav.notes[nav.sec]).t(13, .regular, C.ink2) }
+            Spacer()
+            ThemePick()
+        }
     }
     var visible: [(Int, String)] { Nav.subs(nav.sec).enumerated().map { ($0.offset, $0.element) }.filter { nav.sec != 2 || $0.0 != 1 || Machine.laptop } }
     @ViewBuilder var page: some View {
@@ -311,7 +316,6 @@ struct Root: View {
         case (0, 0): HomePage()
         case (0, 1): TestPage()
         case (0, _): ReportPage()
-        case (1, _): HelperPage()
         case (2, 0): SensorsPage()
         case (2, 1): BatteryPage()
         default: page2
@@ -479,8 +483,8 @@ enum Shots {
         w.orderFrontRegardless()
         var jobs: [(Look, Int, Int, CGFloat)] = []
         for s in 0..<Nav.secs.count { for u in 0..<max(1, Nav.subs(s).count) { jobs.append((.light, s, u, 960)) } }
-        for l in [Look.dark, .glass] { for s in [0, 2, 5, 8] { jobs.append((l, s, 0, 960)) } }
-        for s in [0, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 2, 1, 1400))
+        for l in [Look.dark, .glass] { for s in [0, 1, 2, 8] { jobs.append((l, s, 0, 960)) } }
+        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400))
         func save(_ v: NSView, _ name: String, wait: Bool) {
             let x = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
             x.appearance = NSAppearance(named: .aqua); x.contentView = v; x.orderFrontRegardless()
@@ -498,6 +502,7 @@ enum Shots {
             let j = jobs.removeFirst()
             w.setFrame(NSRect(x: 0, y: 0, width: j.3, height: 1150), display: true)
             Theme.shared.set(j.0); Windows.nav.go(j.1, j.2)
+            if j.1 == 1, j.0 == .dark, j.3 == 1400 { Stores.helper.ask("Чому гріється?", Engine.shared, Windows.nav) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                 if let v = w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                     v.cacheDisplay(in: v.bounds, to: r)

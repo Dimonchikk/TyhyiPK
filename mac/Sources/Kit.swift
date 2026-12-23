@@ -328,3 +328,17 @@ struct TimeGrid: View {
         } } } }
     }
 }
+
+/// М'які кольорові плями для теми «Скло»: крізь них і розмиті шпалери вікно не здається пласким.
+struct Ambient: View {
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                spot(0x2E7BFF, 0.42, 0.95, 0.0, g.size); spot(0xA24BFF, 0.34, 0.45, 1.05, g.size); spot(0x18C6C6, 0.24, 0.08, 0.35, g.size); spot(0xFF5CA8, 0.18, 1.0, 0.85, g.size)
+            }
+        }.allowsHitTesting(false)
+    }
+    func spot(_ c: UInt32, _ a: Double, _ x: CGFloat, _ y: CGFloat, _ s: CGSize) -> some View {
+        RadialGradient(gradient: Gradient(colors: [C.hex(c, a), C.hex(c, 0)]), center: UnitPoint(x: x, y: y), startRadius: 0, endRadius: max(s.width, s.height) * 0.55)
+    }
+}

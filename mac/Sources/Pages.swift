@@ -179,9 +179,8 @@ struct ReportPage: View {
 // ── Помічник ──
 struct Msg: Identifiable { let id = UUID(); var me: Bool, text: String, acts: [(String, () -> Void)] = [] }
 final class Helper: ObservableObject {
-    @Published var log = [Msg(me: false, text: "Привіт! Я помічник «Тихого ПК». Дивлюся на датчики, диск, захист і програми та простими словами кажу, що з Mac і що з цим зробити.\n\nПрацюю лише тут, без інтернету й хмари. Натисни питання нижче або напиши своє.")]
+    @Published var log: [Msg] = []
     @Published var typing = false
-    static let chips = ["Що з моїм Mac?", "Чому шумить?", "Чому гріється?", "Чому гальмує?", "Як заощадити світло?", "Чи все безпечно?", "Скільки місця на диску?"]
     func ask(_ q: String, _ e: Engine, _ nav: Nav) {
         let t = q.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, !typing else { return }
@@ -239,33 +238,115 @@ final class Helper: ObservableObject {
         return Msg(me: false, text: "Цього я ще не розумію. Спробуй коротше, наприклад «чому гріється?».")
     }
 }
+struct Bot: View {
+    var size: CGFloat
+    var body: some View {
+        ZStack {
+            Circle().fill(LinearGradient(gradient: Gradient(colors: [C.hex(0x3FA9FF), C.hex(0x7B5CFF)]), startPoint: .topLeading, endPoint: .bottomTrailing))
+            FanShape().fill(Color.white).padding(size * 0.2)
+        }.frame(width: size, height: size)
+    }
+}
 struct HelperPage: View {
     @EnvironmentObject var e: Engine
     @EnvironmentObject var nav: Nav
     @ObservedObject var h = Stores.helper
     @State private var text = ""
+    struct Q { var icon: String, color: Color, ask: String, hint: String }
+    var questions: [Q] {
+        let k = e.days[F.day(Date())]?.kwh ?? 0
+        return [
+            Q(icon: "stethoscope", color: C.hex(0x0071E3), ask: "Що з моїм Mac?", hint: "Коротка перевірка всього"),
+            Q(icon: "thermometer", color: C.hex(0xE8590C), ask: "Чому гріється?", hint: e.s.hot == nil ? "Хто гріє процесор" : "Зараз \(F.deg(e.s.hot))"),
+            Q(icon: "speaker.wave.2.fill", color: C.hex(0x7B5CFF), ask: "Чому шумить?", hint: e.s.fan.map { $0 < 1 ? "Вентилятор стоїть" : "\(Int($0)) об/хв" } ?? "Вентилятор і програми"),
+            Q(icon: "tortoise.fill", color: C.hex(0x248A3D), ask: "Чому гальмує?", hint: "Процесор зайнятий на \(F.pct(e.s.cpu))"),
+            Q(icon: "bolt.fill", color: C.hex(0xC98A00), ask: "Як заощадити світло?", hint: "Сьогодні \(F.energy(k))"),
+            Q(icon: "checkmark.shield.fill", color: C.hex(0x1E8E8E), ask: "Чи все безпечно?", hint: "Захист macOS і майнери"),
+            Q(icon: "internaldrive.fill", color: C.hex(0x5F6B7A), ask: "Скільки місця на диску?", hint: "Вільно \(F.bytes(e.s.free))"),
+            Q(icon: "wifi", color: C.hex(0xD6336C), ask: "Який у мене інтернет?", hint: "Завантаження \(F.speed(e.s.down))"),
+        ]
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(h.log) { m in
-                HStack {
-                    if m.me { Spacer(minLength: 80) }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(m.text).t(14, .regular, m.me ? .white : nil).fixedSize(horizontal: false, vertical: true)
-                        if !m.acts.isEmpty { HStack { ForEach(0..<m.acts.count, id: \.self) { i in Btn(m.acts[i].0, act(m.acts[i].1)) } } }
-                    }.padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(m.me ? C.hex(0x0071E3) : C.card))
-                    if !m.me { Spacer(minLength: 80) }
-                }
-            }
-            if h.typing { Text("Дивлюся…").t(13, .regular, C.ink2).padding(.leading, 14) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 215), spacing: 8)], alignment: .leading, spacing: 8) {
-                ForEach(Helper.chips, id: \.self) { c in Btn(c) { h.ask(c, e, nav) } }
-            }.padding(.top, 6)
-            HStack {
-                TextField("Напиши питання, наприклад: чому гріється Mac?", text: $text, onCommit: send).textFieldStyle(PlainTextFieldStyle()).t(14)
-                Btn("Надіслати", main: true, off: text.isEmpty || h.typing) { send() }
-            }.padding(.leading, 14).padding(6).background(Capsule().fill(C.field))
+        VStack(spacing: 14) {
+            if h.log.isEmpty { start } else { chat }
+            input
+        }.frame(maxWidth: 900).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    var start: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                Bot(size: 68).padding(.top, 26)
+                Text("Чим допомогти?").t(26, .bold)
+                Text("Відповідаю прямо на твоєму Mac, без інтернету й хмари.").t(14, .regular, C.ink2)
+                grid.padding(.top, 20)
+            }.frame(maxWidth: .infinity).padding(.bottom, 8)
         }
+    }
+    var grid: some View {
+        let q = questions, n = nav.wide ? 4 : 2
+        return VStack(spacing: 12) {
+            ForEach(0..<(q.count / n), id: \.self) { r in
+                HStack(spacing: 12) { ForEach(0..<n, id: \.self) { c in card(q[r * n + c]) } }.fixedSize(horizontal: false, vertical: true)
+            }
+        }.id(n)
+    }
+    func card(_ q: Q) -> some View {
+        Button(action: { h.ask(q.ask, e, nav) }) {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: q.icon).font(.system(size: 15, weight: .semibold)).foregroundColor(.white).frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(q.color)).padding(.bottom, 8)
+                Text(q.ask).t(14, .semibold).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Text(q.hint).t(12, .regular, C.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Plate()).contentShape(Rectangle())
+        }.buttonStyle(PlainButtonStyle()).disabled(h.typing)
+    }
+
+    var chat: some View {
+        VStack(spacing: 10) {
+            ScrollViewReader { sc in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(h.log) { m in bubble(m).id(m.id) }
+                        if h.typing { HStack(spacing: 10) { Bot(size: 30); Text("Дивлюся…").t(13, .regular, C.ink2) } }
+                        Color.clear.frame(height: 1).id("end")
+                    }.padding(.vertical, 6)
+                }.onChange(of: h.log.count) { _ in withAnimation { sc.scrollTo("end", anchor: .bottom) } }
+            }
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { ForEach(questions.map { $0.ask }.filter { a in h.log.last { $0.me }?.text != a }, id: \.self) { a in Btn(a, off: h.typing) { h.ask(a, e, nav) } } }
+                }
+                Button(action: { h.log = [] }) { Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .medium)).foregroundColor(C.ink2).frame(width: 34, height: 30).background(Capsule().fill(C.field)).contentShape(Capsule()) }
+                    .buttonStyle(PlainButtonStyle()).disabled(h.typing).help("Почати спочатку").accessibilityLabel(Text("Почати спочатку"))
+            }
+        }
+    }
+    @ViewBuilder func bubble(_ m: Msg) -> some View {
+        if m.me {
+            HStack { Spacer(minLength: 100); Text(m.text).t(14, .medium, .white).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 15).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(C.hex(0x0071E3))) }
+        } else {
+            HStack(alignment: .top, spacing: 10) {
+                Bot(size: 30)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(m.text).t(14).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                    if !m.acts.isEmpty { HStack(spacing: 8) { ForEach(0..<m.acts.count, id: \.self) { i in Btn(m.acts[i].0, main: i == 0, act(m.acts[i].1)) } } }
+                }.padding(16).background(Plate())
+                Spacer(minLength: 60)
+            }
+        }
+    }
+    var input: some View {
+        let empty = text.trimmingCharacters(in: .whitespaces).isEmpty
+        return HStack(spacing: 10) {
+            ZStack(alignment: .leading) {
+                if text.isEmpty { Text("Напиши питання, наприклад: чому гріється Mac?").t(14, .regular, C.ink2).allowsHitTesting(false) }
+                TextField("", text: $text, onCommit: send).textFieldStyle(PlainTextFieldStyle()).t(14).accessibilityLabel(Text("Питання"))
+            }
+            Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundColor(empty ? C.ink2 : .white).frame(width: 32, height: 32).background(Circle().fill(empty ? C.field : C.hex(0x0071E3))).contentShape(Circle()) }
+                .buttonStyle(PlainButtonStyle()).disabled(empty || h.typing).accessibilityLabel(Text("Надіслати"))
+        }.padding(.leading, 18).padding(.trailing, 7).frame(height: 46)
+            .background(Capsule().fill(C.card)).overlay(Capsule().strokeBorder(C.line, lineWidth: 1))
     }
     func act(_ f: @escaping () -> Void) -> () -> Void { f }
     func send() { h.ask(text, e, nav); text = "" }
