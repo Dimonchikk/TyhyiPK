@@ -524,7 +524,7 @@ enum Shots {
         var jobs: [(Look, Int, Int, CGFloat)] = []
         for s in 0..<Nav.secs.count { for u in 0..<max(1, Nav.subs(s).count) { jobs.append((.light, s, u, 960)) } }
         for l in [Look.dark, .glass] { for s in [0, 1, 2, 8] { jobs.append((l, s, 0, 960)) } }
-        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400)); jobs.append((.glass, 2, 1, 1400)); jobs.append((.dark, 2, 1, 960)); jobs.append((.light, 0, 2, 1400)); jobs.append((.dark, 0, 2, 1400)); jobs.append((.glass, 0, 2, 960)); Stores.noise.demo()
+        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400)); jobs.append((.glass, 2, 1, 1400)); jobs.append((.dark, 2, 1, 960)); jobs.append((.light, 0, 2, 1400)); jobs.append((.dark, 0, 2, 1400)); jobs.append((.glass, 0, 2, 960))
         func save(_ v: NSView, _ name: String, wait: Bool) {
             let x = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
             x.appearance = NSAppearance(named: .aqua); x.contentView = v; x.orderFrontRegardless()
@@ -545,6 +545,7 @@ enum Shots {
             w.setFrame(NSRect(x: 0, y: 0, width: j.3, height: 1150), display: true)
             detail = j.3 == 960
             Theme.shared.set(j.0); Windows.nav.go(j.1, j.2)
+            if j.1 == 0 && j.2 == 2 { ui { Stores.noise.demo() } }
             if j.0 == .glass, j.1 == 2, j.2 == 1 { Engine.shared.bat = Array(Engine.shared.bat.suffix(1)) }       // перший день: ще без історії
             Updater.shared.state = j.0 == .dark ? .failed("GitHub тимчасово обмежив запити з твоєї мережі. Спробуй за годину або вимкни VPN.") : .idle
             if j.1 == 1, j.0 == .dark, j.3 == 1400 { Stores.helper.ask("Чому гріється?", Engine.shared, Windows.nav) }

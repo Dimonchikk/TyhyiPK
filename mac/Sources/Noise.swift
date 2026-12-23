@@ -274,7 +274,7 @@ final class Noise: ObservableObject {
     }
 
     func demo() {
-        on = true; db = 36.4; tone = 238
+        on = true; db = 36.4; tone = 238; line = []
         for i in 0..<Ear.bandCount {
             let x = Double(i), low = (x - 8) / 7, high = (x - 19) / 3
             let v = 0.62 * exp(-low * low) + 0.16 * exp(-high * high)
@@ -349,7 +349,8 @@ struct NoisePage: View {
     var sound: String { !n.on ? "—" : n.tone.map { "\(Ear.toneWord($0)), \(Int(($0 / 10).rounded()) * 10) Гц" } ?? "рівний шум" }
 
     var graph: some View {
-        let now = Date(), pts = n.line.map { (max(0, 1 + $0.0.timeIntervalSince(now) / 120), $0.1) }
+        let now = n.on && !App.demo ? Date() : n.line.last?.0 ?? Date()       // після зупинки лінія стоїть на місці
+        let pts = n.line.map { (1 + $0.0.timeIntervalSince(now) / 120, $0.1) }.filter { $0.0 >= 0 }
         let lo = max(0, ((pts.map { $0.1 }.min() ?? 30) - 3) / 10).rounded(.down) * 10, hi = max(lo + 30, ((pts.map { $0.1 }.max() ?? 50) + 3) / 10 * 10)
         return Group {
             if pts.count > 1 { Chart(lines: [(pts, C.blue)], lo: lo, hi: (hi / 10).rounded(.up) * 10, unit: "", step: 10, x: ["2 хв тому", "1 хв", "зараз"], dot: n.on).frame(height: 160) }
