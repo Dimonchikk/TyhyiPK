@@ -15,7 +15,7 @@ struct Leftover: Identifiable {
 enum Uninstaller {
     static func apps() -> [InstalledApp] {
         if App.demo {
-            return [("Audacity", "org.audacityteam.audacity", "3.7"), ("Discord", "com.hnc.Discord", "0.0.340"), ("Spotify", "com.spotify.client", "1.2"), ("VirtualBox", "org.virtualbox.app.VirtualBox", "7.1")]
+            return [("Audacity", "org.audacityteam.audacity", "3.7"), ("Discord", "com.hnc.Discord", "0.0.340"), ("Spotify", "com.spotify.client", "1.2"), ("VirtualBox", "org.virtualbox.app.VirtualBox", "7.1"), ("Safari", "a.b", "1"), ("Telegram", "a.c", "1"), ("Visual Studio Code", "a.d", "1"), ("Unzip - RAR ZIP 7Z Unarchiver", "a.e", "1")]
                 .map { InstalledApp(url: URL(fileURLWithPath: "/Applications/\($0.0).app"), name: $0.0, bundle: $0.1, version: $0.2) }
         }
         var r: [InstalledApp] = []
@@ -117,6 +117,19 @@ enum Uninstaller {
     }
 }
 
+struct AppTile: View {
+    var a: InstalledApp, act: () -> Void
+    @State private var over = false
+    var body: some View {
+        Button(action: act) {
+            VStack(spacing: 8) {
+                Image(nsImage: Icons.of(a.url.path)).resizable().frame(width: 58, height: 58)
+                Text(a.name).t(12, .medium).multilineTextAlignment(.center).lineLimit(2).frame(height: 32, alignment: .top)
+            }.padding(.top, 12).padding(.horizontal, 6).padding(.bottom, 4).frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(over ? C.field : Color.clear)).contentShape(Rectangle())
+        }.buttonStyle(PlainButtonStyle()).onHover { over = $0 }.help(a.version.isEmpty ? a.name : "\(a.name), версія \(a.version)")
+    }
+}
 struct UninstallPage: View {
     @State private var apps: [InstalledApp]?
     @State private var find = ""
@@ -152,20 +165,19 @@ struct UninstallPage: View {
                             }.buttonStyle(PlainButtonStyle())
                         }
                     } else { Text("Шукаю залишки…").t(13, .regular, C.ink2) }
-                    HStack { Btn("Видалити", danger: true, off: busy || parts == nil) { go(a) }; Btn("Скасувати", off: busy) { sel = nil }; Btn("Показати у Finder") { NSWorkspace.shared.activateFileViewerSelecting([a.url]) } }.padding(.top, 12)
+                    HStack { Btn("Видалити", danger: true, off: busy || parts == nil) { go(a) }; Btn("Назад", off: busy) { sel = nil }; Btn("Показати у Finder") { NSWorkspace.shared.activateFileViewerSelecting([a.url]) } }.padding(.top, 12)
                 }
             }
-            HStack { Image(systemName: "magnifyingglass").foregroundColor(C.ink2); TextField("Знайти програму", text: $find).textFieldStyle(PlainTextFieldStyle()).t(13) }.padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(C.field))
-            if !l.isEmpty { Card { ForEach(l) { a in
-                Button(action: { pick(a) }) {
-                    HStack(spacing: 10) { Image(nsImage: Icons.of(a.url.path)).resizable().frame(width: 24, height: 24); Text(a.name).t(13, .medium); Spacer(); Text(a.version).t(12, .regular, C.ink2) }
-                        .padding(.horizontal, 8).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 8).fill(sel?.id == a.id ? C.field : Color.clear)).contentShape(Rectangle())
-                }.buttonStyle(PlainButtonStyle()).disabled(busy)
-            } } }
-            Text("Програм самої macOS тут немає: система не дозволяє їх видаляти.").t(12, .regular, C.ink2).frame(maxWidth: .infinity, alignment: .leading)
+            if sel == nil {
+                HStack { Image(systemName: "magnifyingglass").foregroundColor(C.ink2); TextField("Знайти програму", text: $find).textFieldStyle(PlainTextFieldStyle()).t(13) }.padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(C.field))
+                // Сітка значків, як у «Програмах» macOS.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 108, maximum: 150), spacing: 10)], spacing: 14) { ForEach(l) { a in AppTile(a: a) { pick(a) }.disabled(busy) } }.padding(.top, 6)
+                if apps != nil, l.isEmpty { Text("Такої програми немає.").t(13, .regular, C.ink2) }
+                Text("Натисни програму, щоб побачити, що буде видалено. Програм самої macOS тут немає: система не дозволяє їх видаляти.").t(12, .regular, C.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
         }.onAppear(perform: load)
     }
-    func load() { bg { let a = Uninstaller.apps(); ui { apps = a; if App.demo { pick(a[1]) } } } }
+    func load() { bg { let a = Uninstaller.apps(); ui { apps = a; if App.demo, Shots.detail { pick(a[1]) } } } }
     func pick(_ a: InstalledApp) {
         sel = a; parts = nil; off = []; msg = nil; appSize = 0
         let all = apps ?? []

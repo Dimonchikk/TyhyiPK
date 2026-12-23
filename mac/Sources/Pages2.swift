@@ -498,6 +498,7 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
 
 /// Знімки всіх сторінок для перевірки на сервері збирання: --demo <папка>.
 enum Shots {
+    static var detail = false
     static func run(_ w: NSWindow) {
         guard let i = CommandLine.arguments.firstIndex(of: "--demo"), i + 1 < CommandLine.arguments.count else { return }
         let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
@@ -507,7 +508,7 @@ enum Shots {
         var jobs: [(Look, Int, Int, CGFloat)] = []
         for s in 0..<Nav.secs.count { for u in 0..<max(1, Nav.subs(s).count) { jobs.append((.light, s, u, 960)) } }
         for l in [Look.dark, .glass] { for s in [0, 1, 2, 8] { jobs.append((l, s, 0, 960)) } }
-        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400))
+        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400))
         func save(_ v: NSView, _ name: String, wait: Bool) {
             let x = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
             x.appearance = NSAppearance(named: .aqua); x.contentView = v; x.orderFrontRegardless()
@@ -524,6 +525,7 @@ enum Shots {
             }
             let j = jobs.removeFirst()
             w.setFrame(NSRect(x: 0, y: 0, width: j.3, height: 1150), display: true)
+            detail = j.3 == 960
             Theme.shared.set(j.0); Windows.nav.go(j.1, j.2)
             if j.1 == 1, j.0 == .dark, j.3 == 1400 { Stores.helper.ask("Чому гріється?", Engine.shared, Windows.nav) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
