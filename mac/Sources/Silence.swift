@@ -78,7 +78,8 @@ final class Silence: ObservableObject {
     @Published var minutes = Int(Prefs.num("CalmMinutes", 50))
     @Published var log: [String: Int] = loadJSON("calm.json", [:])
     @Published var now = Date()
-    @Published var temp: Double?, load: Double?
+    @Published var temp: Double?
+    @Published var load: Double?
     @Published var autorun: Int?
     private var from = Date(), length = 0, temp0: Double?, timer: Timer?
 
