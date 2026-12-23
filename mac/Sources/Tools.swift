@@ -345,9 +345,9 @@ final class SpeedTest: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
             }
             let av = avg, ji = jit
             ui { self.ping = av; self.jitter = ji; self.step = "Завантаження…"; self.progress = 0.12 }
-            let d = self.measure(up: false, from: 0.12, to: 0.56) { ui { self.down = $0 } }
+            let d = self.measure(up: false, from: 0.12, to: 0.56) { v in ui { self.down = v } }
             ui { self.step = "Відвантаження…" }
-            let u = self.measure(up: true, from: 0.56, to: 1) { ui { self.up = $0 } }
+            let u = self.measure(up: true, from: 0.56, to: 1) { v in ui { self.up = v } }
             ui {
                 self.down = d; self.up = u; self.step = nil; self.progress = 1
                 if d == nil && av == nil { self.error = "Немає зв'язку з інтернетом." } else if d == nil { self.error = "Сервер швидкості не відповів. Спробуй за хвилину." }
