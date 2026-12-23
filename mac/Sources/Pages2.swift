@@ -58,10 +58,12 @@ struct CleanPage: View {
     @State private var useBusy = false
     @State private var models: [AIModel]?
     @State private var big: [(URL, Double)]?
+    @State private var files: [(URL, Double)]?
+    var heavy: Double { items.filter { $0.big }.reduce(0) { $0 + max(0, $1.size) } }
     var total: Double { items.filter { !$0.big }.reduce(0) { $0 + max(0, $1.size) } }
     var body: some View {
         VStack(spacing: 16) {
-            Hero(icon: "trash", color: C.hex(0x0071E3), title: msg ?? (busy ? "Рахую, скільки можна звільнити…" : total < 5e7 ? "Усе вже чисто" : "Можна звільнити \(F.bytes(total))"), sub: "Вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total)). Документи, фото й паролі не зачіпаються.")
+            Hero(icon: "trash", color: C.hex(0x0071E3), title: msg ?? (busy ? "Рахую, скільки можна звільнити…" : total < 5e7 ? (heavy > 1e8 ? "Дрібне чисте, у «Великому» є \(F.bytes(heavy))" : "Усе вже чисто") : "Можна звільнити \(F.bytes(total))"), sub: "Вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total)). Документи, фото й паролі не зачіпаються.")
             Card("Диск") {
                 GeometryReader { g in
                     HStack(spacing: 1) {
@@ -74,7 +76,7 @@ struct CleanPage: View {
                     ForEach(0..<(use?.count ?? 0), id: \.self) { i in Dot(use![i].2, "\(use![i].0) · \(F.bytes(use![i].1))") }
                     Dot(C.gray, use == nil ? "Зайнято · \(F.bytes(e.s.total - e.s.free))" : "Система та інше · \(F.bytes(max(0, e.s.total - e.s.free - use!.reduce(0) { $0 + $1.1 })))")
                 }.padding(.top, 10)
-                if use == nil { HStack { Btn(useBusy ? "Рахую…" : "Показати, що займає місце", off: useBusy) { useBusy = true; bg { let u = Cleaner.usage(); ui { use = u; useBusy = false } } }
+                if use == nil { HStack { Btn(useBusy ? "Рахую…" : "Показати, що займає місце, і великі файли", off: useBusy) { useBusy = true; bg { let u = Cleaner.usage(); ui { use = u }; let f = Cleaner.bigFiles(); ui { files = f; useBusy = false } } }
                     Text("macOS спитає доступ до «Документів» та інших папок.").t(12, .regular, C.ink2) }.padding(.top, 10) }
             }
             Card("Безпечно", "можна чистити хоч щодня") { list(false) }
@@ -85,27 +87,48 @@ struct CleanPage: View {
                 Btn("Очистити Кошик") { if confirm("Очистити Кошик?", "Файли з Кошика зникнуть назавжди.", "Очистити") { bg { let r = run("/usr/bin/osascript", ["-e", "tell application \"Finder\" to empty trash"], timeout: 300); ui { msg = r.code == 0 ? "Кошик порожній" : "Кошик не очищено: він уже порожній або macOS не дала доступу до Finder" } } } }
                 Spacer()
             }
+            if let f = files { Card("Великі файли", "понад 200 МБ у «Завантаженнях», «Документах», «Фільмах» і на столі") {
+                if f.isEmpty { Text("Таких файлів немає.").t(13, .regular, C.ink2) }
+                ForEach(f, id: \.0) { x in Row(x.0.lastPathComponent, x.0.deletingLastPathComponent().path.replacingOccurrences(of: App.home.path, with: "~")) { HStack { Text(F.bytes(x.1)).t(13, .semibold); Btn("Показати") { NSWorkspace.shared.activateFileViewerSelecting([x.0]) }; Btn("У Кошик", danger: true) { toTrash(x.0, x.1) } } } }
+            } }
             if let m = models, !m.isEmpty { Card("ШІ-моделі на диску", "\(F.bytes(m.reduce(0) { $0 + $1.size }))") { ForEach(m) { a in Row(a.name, "\(a.place) · \(F.bytes(a.size))") { Btn("Видалити", danger: true) { del(a) } } } } }
             if let b = big { if !b.isEmpty { Card("Найбільші папки програм", "натисни, щоб відкрити й вирішити самому") { ForEach(b, id: \.0) { x in Row(x.0.lastPathComponent, x.0.deletingLastPathComponent().lastPathComponent) { HStack { Text(F.bytes(x.1)).t(13, .semibold); Btn("Відкрити") { NSWorkspace.shared.activateFileViewerSelecting([x.0]) } } } } } } }
             else { Text("Рахую найбільші папки…").t(12, .regular, C.ink2).frame(maxWidth: .infinity, alignment: .leading) }
         }.onAppear { count(); bg { let m = AIModels.find(); ui { models = m }; let b = Cleaner.biggest(); ui { big = b } } }
     }
-    func list(_ b: Bool) -> some View {
-        ForEach(items.filter { $0.big == b }) { i in
+    @ViewBuilder func list(_ b: Bool) -> some View {
+        let all = items.filter { $0.big == b }
+        let full = all.filter { $0.size < 0 || $0.size >= 1e5 || !$0.waiting.isEmpty }.sorted { $0.size > $1.size }, empty = all.filter { i in !full.contains { $0.id == i.id } }
+        ForEach(full) { i in
             Button(action: { if sel.contains(i.id) { sel.remove(i.id) } else { sel.insert(i.id) } }) {
                 HStack(spacing: 10) {
                     Image(systemName: sel.contains(i.id) ? "checkmark.circle.fill" : "circle").font(.system(size: 17)).foregroundColor(sel.contains(i.id) ? C.blue : C.ink2)
-                    VStack(alignment: .leading, spacing: 2) { Text(i.title).t(13, .semibold); Text(i.note).t(12, .regular, C.ink2) }
-                    Spacer(); Text(i.size < 0 ? "…" : i.size < 1e5 ? "порожньо" : F.bytes(i.size)).t(13, .medium, i.size < 1e5 ? C.ink2 : nil)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(i.title).t(13, .semibold); Text(i.note).t(12, .regular, C.ink2).fixedSize(horizontal: false, vertical: true)
+                        if !i.waiting.isEmpty { Text("Закрий, щоб почистити: \(i.waiting.joined(separator: ", "))").t(12, .medium, C.orange).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    Spacer(); Text(i.size < 0 ? "…" : i.size < 1e5 ? "порожньо" : F.bytes(i.size)).t(13, .semibold, i.size < 1e5 ? C.ink2 : nil)
                 }.padding(.vertical, 6).contentShape(Rectangle())
             }.buttonStyle(PlainButtonStyle())
         }
+        if !empty.isEmpty {
+            if !full.isEmpty { Line() }
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checkmark.circle").font(.system(size: 17)).foregroundColor(C.green)
+                VStack(alignment: .leading, spacing: 2) { Text("Уже чисто").t(13, .semibold); Text(empty.map { $0.title }.joined(separator: ", ")).t(12, .regular, C.ink2).fixedSize(horizontal: false, vertical: true) }
+                Spacer(minLength: 0)
+            }.padding(.vertical, 6)
+        }
+    }
+    func toTrash(_ u: URL, _ size: Double) {
+        guard confirm("Перемістити «\(u.lastPathComponent)» у Кошик?", "\(F.bytes(size)) звільняться після очищення Кошика. Якщо папка синхронізується з iCloud, файл зникне й на інших пристроях.", "У Кошик"), !App.demo else { return }
+        bg { let ok = (try? FileManager.default.trashItem(at: u, resultingItemURL: nil)) != nil; ui { msg = ok ? "Файл у Кошику" : "Не вдалося перемістити файл"; if ok { files?.removeAll { $0.0 == u } } } }
     }
     func count() {
-        if App.demo { busy = false; return }
+        if App.demo { busy = false; files = Cleaner.bigFiles(); return }
         busy = true
         let l = items
-        bg { let s = l.map { $0.paths().reduce(0) { $0 + sizeOf($1) } }; ui { for i in 0..<items.count { items[i].size = s[i] }; busy = false } }
+        bg { let s = l.map { $0.paths().reduce(0) { $0 + sizeOf($1) } }; let w = l.map { Array(Set($0.open())).sorted() }; ui { for i in 0..<items.count { items[i].size = s[i]; items[i].waiting = w[i] }; busy = false } }
     }
     func clean() {
         let l = items.filter { sel.contains($0.id) }, b = l.filter { $0.big && $0.size > 1e5 }
@@ -551,7 +574,7 @@ enum Main {
         print("disks \(Disks.list())"); print("autorun \(Autorun.list().prefix(5).map { $0.label })"); print("conns \(Net.connections(p).prefix(4).map { "\($0.app) \($0.remotes.count)" })")
         let c = Crashes.scan(); print("crashes \(c.panics.count) \(c.apps.count)")
         for i in Cleaner.items() { let u = i.paths(); print("clean \(i.id): \(u.count), allowed \(u.filter(Cleaner.allowed).count), \(F.bytes(u.reduce(0) { $0 + sizeOf($1) }))") }
-        for u in ["", "Library", "Library/Caches", "Documents/x/y", "Library/Keychains/x", "../x/y"] { precondition(!Cleaner.allowed(App.home.appendingPathComponent(u)), "запобіжник: \(u)") }
+        for u in ["", "Desktop", "Desktop/Диплом.docx", "Desktop/Знімок екрана/x.png", "Library", "Library/Caches", "Documents/x/y", "Library/Keychains/x", "../x/y"] { precondition(!Cleaner.allowed(App.home.appendingPathComponent(u)), "запобіжник: \(u)") }
         // Очищення справді видаляє дозволене й не чіпає решту.
         let t = App.home.appendingPathComponent("Library/Caches/tyhyi-test/a"), keep = App.home.appendingPathComponent("tyhyi-keep")
         try? FileManager.default.createDirectory(at: t, withIntermediateDirectories: true); try? Data([1]).write(to: keep)

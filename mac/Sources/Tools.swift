@@ -9,7 +9,9 @@ struct CleanItem: Identifiable {
     var id: String, title: String, note: String, big = false
     var paths: () -> [URL]
     var trash = false            // у Кошик замість видалення
+    var open: () -> [String] = { [] }     // запущені програми, через які пункт пропускається
     var size: Double = -1
+    var waiting: [String] = []
 }
 
 enum Cleaner {
@@ -32,10 +34,55 @@ enum Cleaner {
             return !n.hasPrefix("com.apple") && !n.hasPrefix(".") && !skip.contains(n) && !live.contains { n == $0 || n.hasPrefix($0 + ".") }
         }
     }
-    static func electron() -> [URL] {
-        let apps = [("discord", "com.hnc.Discord"), ("Slack", "com.tinyspeck.slackmacgap"), ("Microsoft/Teams", "com.microsoft.teams"), ("Code", "com.microsoft.VSCode"), ("Notion", "notion.id"), ("Figma", "com.figma.Desktop")]
-        return apps.filter { !running($0.1) }.flatMap { a in ["Cache", "Code Cache", "GPUCache", "CachedData"].flatMap { children(lib.appendingPathComponent("Application Support/\(a.0)/\($0)")) } }
+    /// Програми на Electron і Chromium (Discord, Slack, VS Code, Notion…) впізнаємо за папками «Code Cache» і «GPUCache».
+    static let webDirs = ["Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "CachedData", "CachedExtensionVSIXs", "Service Worker/CacheStorage", "Service Worker/ScriptCache", "Crashpad/completed", "logs"]
+    static func electronApps() -> [URL] {
+        let skip = Set(browsers.map { $0.1 } + ["Google", "BraveSoftware", "Microsoft Edge", "Arc", "Firefox", "TyhyiPK"])
+        return children(lib.appendingPathComponent("Application Support")).filter { u in
+            !skip.contains(u.lastPathComponent) && !u.lastPathComponent.hasPrefix("com.apple") && FileManager.default.fileExists(atPath: u.appendingPathComponent("GPUCache").path) && FileManager.default.fileExists(atPath: u.appendingPathComponent("Code Cache").path)
+        }
     }
+    static func alive(_ folder: String) -> String? {
+        let f = folder.lowercased()
+        return NSWorkspace.shared.runningApplications.first { a in
+            let n = (a.localizedName ?? "").lowercased(), b = (a.bundleIdentifier ?? "").lowercased()
+            return n == f || b.hasSuffix("." + f.replacingOccurrences(of: " ", with: "")) || (f == "code" && b == "com.microsoft.vscode")
+        }?.localizedName
+    }
+    static func electron() -> [URL] { electronApps().filter { alive($0.lastPathComponent) == nil }.flatMap { a in webDirs.flatMap { children(a.appendingPathComponent($0)) } } }
+
+    /// Профілі браузерів на Chromium: кеш сайтів, який браузер тримає поза папкою Caches.
+    static let profiles = [("com.google.Chrome", "Google/Chrome"), ("com.brave.Browser", "BraveSoftware/Brave-Browser"), ("com.microsoft.edgemac", "Microsoft Edge"), ("company.thebrowser.Browser", "Arc/User Data"), ("com.operasoftware.Opera", "com.operasoftware.Opera"), ("com.openai.atlas", "com.openai.atlas/browser-data/host")]
+    static func siteCache() -> [URL] {
+        profiles.filter { !running($0.0) }.flatMap { b -> [URL] in
+            let root = lib.appendingPathComponent("Application Support/" + b.1)
+            let dirs = [root] + children(root).filter { $0.lastPathComponent == "Default" || $0.lastPathComponent.hasPrefix("Profile ") }
+            return dirs.flatMap { d in webDirs.filter { $0 != "logs" }.flatMap { children(d.appendingPathComponent($0)) } } + ["GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache", "extensions_crx_cache"].flatMap { children(root.appendingPathComponent($0)) }
+        }
+    }
+    static func openNames(_ ids: [String]) -> [String] { ids.compactMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first?.localizedName } }
+
+    static func telegram() -> [URL] {
+        if !openNames(["ru.keepcoder.Telegram", "com.tdesktop.Telegram", "org.telegram.desktop"]).isEmpty { return [] }
+        var r: [URL] = []
+        for g in children(lib.appendingPathComponent("Group Containers")) where g.lastPathComponent.hasSuffix("ru.keepcoder.Telegram") {
+            for v in children(g) { for a in children(v) where a.lastPathComponent.hasPrefix("account-") { r += children(a.appendingPathComponent("postbox/media")) } }
+        }
+        let t = lib.appendingPathComponent("Application Support/Telegram Desktop/tdata/user_data")
+        return r + ["cache", "media_cache"].flatMap { children(t.appendingPathComponent($0)) }
+    }
+    /// Кеш програм з App Store: кожна тримає його у своїй закритій папці.
+    static func storeCaches() -> [URL] {
+        children(lib.appendingPathComponent("Containers")).filter { u in let n = u.lastPathComponent; return !n.hasPrefix("com.apple.") && !running(n) }.flatMap { children($0.appendingPathComponent("Data/Library/Caches")) }
+    }
+    static func old(_ dir: String, _ ext: [String], days: Double, prefix: [String] = []) -> [URL] {
+        let t = Date().addingTimeInterval(-days * 86400)
+        return children(h(dir)).filter { u in
+            ext.contains(u.pathExtension.lowercased()) && (prefix.isEmpty || prefix.contains { u.lastPathComponent.hasPrefix($0) })
+                && ((try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()) < t
+        }
+    }
+    static let shotNames = ["Знімок екрана", "Screenshot", "Screen Shot", "Снимок экрана"]
     static func installers() -> [URL] {
         let old = Date().addingTimeInterval(-30 * 86400)
         return children(h("Downloads")).filter {
@@ -46,24 +93,44 @@ enum Cleaner {
 
     static func items() -> [CleanItem] {
         [
-            CleanItem(id: "caches", title: "Кеш програм", note: "Програми створять його знову. Запущені програми не зачіпаються.", paths: { appCaches() + electron() }),
+            CleanItem(id: "caches", title: "Кеш програм", note: "Програми створять його знову. Запущені програми не зачіпаються.", paths: { appCaches() + electron() }, open: { electronApps().compactMap { alive($0.lastPathComponent) } }),
             CleanItem(id: "browsers", title: "Кеш браузерів", note: "Паролі, вкладки й історія лишаються. Відкриті браузери пропускаються.", paths: {
-                browsers.filter { !running($0.0) }.flatMap { children(lib.appendingPathComponent("Caches/\($0.1)")) } }),
+                browsers.filter { !running($0.0) }.flatMap { children(lib.appendingPathComponent("Caches/\($0.1)")) } + siteCache() + (running("com.apple.Safari") ? [] : inside(["Library/Containers/com.apple.Safari/Data/Library/Caches"])) },
+                open: { openNames(browsers.map { $0.0 } + ["com.apple.Safari", "com.openai.atlas"]) }),
+            CleanItem(id: "telegram", title: "Telegram: завантажені фото й відео", note: "Чати лишаються. Медіа Telegram завантажить знову, коли відкриєш їх.", paths: telegram, open: { openNames(["ru.keepcoder.Telegram", "com.tdesktop.Telegram", "org.telegram.desktop"]) }),
+            CleanItem(id: "store", title: "Кеш програм з App Store", note: "WhatsApp, Pages та інші. Документи цих програм не зачіпаються.", paths: storeCaches),
+            CleanItem(id: "mail", title: "Відкриті вкладення Пошти", note: "Тимчасові копії. Самі листи з вкладеннями лишаються.", paths: { running("com.apple.mail") ? [] : inside(["Library/Containers/com.apple.mail/Data/Library/Mail Downloads"]) }, open: { openNames(["com.apple.mail"]) }),
+            CleanItem(id: "games", title: "Журнали й кеш ігор", note: "Minecraft, Epic Games, Riot. Світи й збереження не зачіпаються.", paths: {
+                inside(["Library/Application Support/minecraft/logs", "Library/Application Support/minecraft/crash-reports", "Library/Application Support/Epic/EpicGamesLauncher/Saved/Logs", "Library/Application Support/Epic/EpicGamesLauncher/Saved/webcache"]) }),
             CleanItem(id: "logs", title: "Журнали програм", note: "Старі записи про роботу програм.", paths: { children(lib.appendingPathComponent("Logs")).filter { $0.lastPathComponent != "DiagnosticReports" } }),
             CleanItem(id: "crash", title: "Звіти про збої", note: "Після очищення сторінка «Збої» стане порожньою.", paths: { inside(["Library/Logs/DiagnosticReports"]) }),
             CleanItem(id: "video", title: "Кеш відеоредакторів", note: "Premiere, After Effects, CapCut. Проєкти й відео не зачіпаються.", paths: {
                 inside(["Library/Application Support/Adobe/Common/Media Cache Files", "Library/Application Support/Adobe/Common/Media Cache", "Movies/CapCut/User Data/Cache"]) }),
             CleanItem(id: "music", title: "Кеш Spotify і Steam", note: "Музика для слухання без інтернету може завантажитися знову.", paths: {
                 (running("com.spotify.client") ? [] : inside(["Library/Application Support/Spotify/PersistentCache"]))
-                    + (running("com.valvesoftware.steam") ? [] : inside(["Library/Application Support/Steam/appcache/httpcache", "Library/Application Support/Steam/logs"])) }),
-            CleanItem(id: "dev", title: "Кеш розробника", note: "Homebrew, npm, pip, Gradle та інші: завантажаться знову, коли будуть потрібні.", paths: {
-                dev.map { lib.appendingPathComponent("Caches/\($0)") } + inside([".npm/_cacache", ".gradle/caches", ".cache/pip", ".cache/yarn"]) }),
+                    + (running("com.valvesoftware.steam") ? [] : inside(["Library/Application Support/Steam/appcache/httpcache", "Library/Application Support/Steam/logs"])) }, open: { openNames(["com.spotify.client", "com.valvesoftware.steam"]) }),
+            CleanItem(id: "dev", title: "Кеш розробника", note: "Homebrew, npm, pip, Gradle, Cargo та інші: завантажаться знову, коли будуть потрібні.", paths: {
+                dev.map { lib.appendingPathComponent("Caches/\($0)") } + inside([".npm/_cacache", ".npm/_logs", ".gradle/caches", ".cache/pip", ".cache/yarn", ".cache/uv", ".cache/puppeteer", ".cache/ms-playwright", ".cache/pre-commit", ".bun/install/cache", ".cargo/registry/cache", ".nuget/packages", "Library/pnpm/store"]) }),
             CleanItem(id: "derived", title: "Xcode: проміжні файли", note: "Перше збирання проєкту після цього буде довшим.", big: true, paths: {
                 running("com.apple.dt.Xcode") ? [] : inside(["Library/Developer/Xcode/DerivedData"]) }),
             CleanItem(id: "support", title: "Xcode: файли для старих iPhone", note: "Xcode завантажить потрібні знову, коли підключиш пристрій.", big: true, paths: {
                 running("com.apple.dt.Xcode") ? [] : inside(["Library/Developer/Xcode/iOS DeviceSupport", "Library/Developer/CoreSimulator/Caches"]) }),
+            CleanItem(id: "gemini", title: "Chrome: вбудована ШІ-модель", note: "Модель Gemini Nano, кілька ГБ. Chrome може завантажити її знову, якщо не вимкнути це в його налаштуваннях.", big: true, paths: {
+                running("com.google.Chrome") ? [] : inside(["Library/Application Support/Google/Chrome/OptGuideOnDeviceModel"]) }, open: { openNames(["com.google.Chrome"]) }),
+            CleanItem(id: "ios", title: "Файли оновлень iPhone та iPad", note: "Лишаються після оновлення через кабель. Резервні копії не зачіпаються.", big: true, paths: {
+                inside(["Library/iTunes/iPhone Software Updates", "Library/iTunes/iPad Software Updates"]) }),
+            CleanItem(id: "archives", title: "Старі архіви в «Завантаженнях»", note: ".zip, .rar і .7z, старші за 2 місяці. Підуть у Кошик.", big: true, paths: { old("Downloads", ["zip", "rar", "7z", "gz", "tar"], days: 60) }, trash: true),
+            CleanItem(id: "partial", title: "Недозавантажені файли", note: "Обірвані завантаження, старші за тиждень. Підуть у Кошик.", big: true, paths: { old("Downloads", ["crdownload", "part", "download", "partial", "opdownload"], days: 7) }, trash: true),
+            CleanItem(id: "shots", title: "Старі знімки екрана на столі", note: "Старші за місяць. Підуть у Кошик. Якщо стіл в iCloud, зникнуть і на інших пристроях.", big: true, paths: { old("Desktop", ["png", "jpg", "mov"], days: 30, prefix: shotNames) }, trash: true),
             CleanItem(id: "installers", title: "Старі інсталятори в «Завантаженнях»", note: ".dmg і .pkg, старші за місяць. Підуть у Кошик, звідки їх можна повернути.", big: true, paths: installers, trash: true),
-        ].map { i in var x = i; if App.demo { x.size = [2.1e9, 1.3e9, 8e7, 4e6, 0, 6.2e8, 1.9e9, 1.1e10, 5.4e9, 3.2e9][["caches", "browsers", "logs", "crash", "video", "music", "dev", "derived", "support", "installers"].firstIndex(of: i.id) ?? 0] }; return x }
+        ].map { i in
+            var x = i
+            if App.demo {
+                x.size = ["caches": 2.1e9, "browsers": 1.3e9, "telegram": 4.8e9, "store": 6.1e8, "logs": 8e7, "music": 6.2e8, "dev": 1.9e9, "derived": 1.1e10, "gemini": 4.2e9, "archives": 2.7e9, "shots": 3.4e8, "installers": 3.2e9][i.id] ?? 0
+                if i.id == "browsers" { x.waiting = ["Google Chrome"] }
+            }
+            return x
+        }
     }
 
     /// Запобіжник: видаляється лише те, що лежить глибоко в домашній папці й не є посиланням.
@@ -71,8 +138,9 @@ enum Cleaner {
         let base = App.home.standardizedFileURL.path + "/", p = u.standardizedFileURL.path
         guard p.hasPrefix(base), !p.contains("/../") else { return false }
         let rel = p.dropFirst(base.count).split(separator: "/")
-        guard rel.count >= 2, let top = rel.first, ["Library", "Downloads", "Movies", ".npm", ".gradle", ".cache"].contains(String(top)) else { return false }
+        guard rel.count >= 2, let top = rel.first, ["Library", "Downloads", "Movies", "Desktop", ".npm", ".gradle", ".cache", ".bun", ".cargo", ".nuget"].contains(String(top)) else { return false }
         if top == "Library" && rel.count < 3 { return false }
+        if top == "Desktop" { return rel.count == 2 && shotNames.contains { rel[1].hasPrefix($0) } }
         if ["Documents", "Desktop", "Keychains", "Mobile Documents", "Mail", "Messages", "Photos"].contains(String(rel[1])) { return false }
         // Жодна папка на шляху не має бути посиланням кудись назовні.
         return u.deletingLastPathComponent().resolvingSymlinksInPath().path.hasPrefix(App.home.resolvingSymlinksInPath().path + "/")
@@ -86,6 +154,20 @@ enum Cleaner {
             do { if i.trash { try FileManager.default.trashItem(at: u, resultingItemURL: nil) } else { try FileManager.default.removeItem(at: u) } } catch { bad += 1 }
         }
         return bad
+    }
+
+    /// Великі файли в папках користувача: людина сама вирішує, що з ними робити.
+    static func bigFiles() -> [(URL, Double)] {
+        if App.demo { return [(h("Movies/Відпустка.mov"), 6.3e9), (h("Downloads/ubuntu-26.04.iso"), 5.1e9), (h("Documents/Архів курсової.zip"), 1.2e9)] }
+        let dirs = ["Downloads", "Desktop", "Documents", "Movies"].map { h($0).path }
+        let r = run("/usr/bin/find", dirs + ["(", "-name", "*.app", "-o", "-name", "*.photoslibrary", "-o", "-name", "*.fcpbundle", "-o", "-name", "node_modules", "-o", "-name", ".git", ")", "-prune", "-o", "-type", "f", "-size", "+400000", "-print"], timeout: 120)
+        return r.out.split(separator: "\n").compactMap { l -> (URL, Double)? in
+            guard l.hasPrefix("/") else { return nil }
+            let u = URL(fileURLWithPath: String(l))
+            // Файли, що лежать лише в iCloud, місця на диску не займають.
+            guard let n = (try? u.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize, n > 200_000_000 else { return nil }
+            return (u, Double(n))
+        }.sorted { $0.1 > $1.1 }.prefix(20).map { $0 }
     }
 
     static func biggest() -> [(URL, Double)] {
