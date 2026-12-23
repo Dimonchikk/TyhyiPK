@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Тихий ПК — менше шуму, більше спокою</title>
-<meta name="description" content="Тихий ПК — програма для Windows: тихі режими процесора й відеокарти, датчики, автоматика, енергія, захист і сервіс. Усе в одному гарному вікні.">
+<meta name="description" content="Тихий ПК — програма для Windows і Mac: тихі режими процесора й відеокарти, датчики, автоматика, енергія, захист і сервіс. Усе в одному гарному вікні.">
 <meta property="og:title" content="Тихий ПК">
-<meta property="og:description" content="Менше шуму. Більше спокою. Програма для Windows 10 і 11.">
+<meta property="og:description" content="Менше шуму. Більше спокою. Програма для Windows і Mac.">
 <meta property="og:image" content="screenshots/home.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a9bff'/%3E%3Cstop offset='1' stop-color='%23006be6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Cg fill='%23fff'%3E%3Cpath id='b' d='M32 29c-3-9-1-17 6-19 6-1 9 5 6 10-2 4-7 6-12 9z'/%3E%3Cuse href='%23b' transform='rotate(90 32 32)'/%3E%3Cuse href='%23b' transform='rotate(180 32 32)'/%3E%3Cuse href='%23b' transform='rotate(270 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='2.2' fill='%23006be6'/%3E%3C/svg%3E">
 <style>
@@ -154,14 +154,8 @@ h2{font-size:clamp(32px,4.4vw,48px);line-height:1.08;letter-spacing:-.02em;font-
 .note b{color:var(--ink)}
 .macsoon{color:var(--blue2);font-weight:600;text-decoration:none}
 .macsoon:hover{text-decoration:underline}
-.mac{background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:44px;text-align:center}
-html[data-theme="glass"] .mac{backdrop-filter:blur(30px) saturate(1.5);-webkit-backdrop-filter:blur(30px) saturate(1.5)}
-.mac h2{margin-top:0}
-.mac .lead{max-width:620px;margin:12px auto 0}
-.mac ul{list-style:none;padding:0;margin:26px auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:720px}
-.mac li{font-size:15px;color:var(--ink2);border:1px solid var(--line);border-radius:999px;padding:8px 16px}
-.mac .cta{margin-top:28px}
-@media (max-width:860px){.mac{padding:30px 20px}}
+.maccta{display:flex;justify-content:center;margin-top:26px}
+.cta{flex-wrap:wrap}
 kbd{font-family:inherit;font-size:13px;background:var(--side);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink)}
 
 /* питання */
@@ -248,16 +242,17 @@ footer a{color:var(--ink2)}
     <!-- ===== головне ===== -->
     <div class="hero">
       <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#fan"/></svg>
-      <div class="eyebrow"><i></i>Версія <span class="ver">3.0</span> · Windows 10 і 11</div>
+      <div class="eyebrow"><i></i>Windows <span class="ver">3.0</span> · Mac <span class="macver">1.0</span></div>
       <h1>Тихий ПК</h1>
       <div class="tag">Менше шуму. Більше спокою.</div>
       <p class="lead">Одна кнопка — і процесор з відеокартою працюють тихіше й холодніше. А ще датчики, автоматика, підрахунок енергії, захист і сервіс — в одному гарному вікні.</p>
       <div class="cta">
-        <a class="btn primary dl" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити <span class="ver">3.0</span></a>
+        <a class="btn primary dl" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Windows <span class="ver">3.0</span></a>
+        <a class="btn primary dlmac" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.0/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Mac <span class="macver">1.0</span></a>
         <a class="btn ghost" href="#features">Що вміє →</a>
       </div>
       <div class="meta">Один інсталятор · без акаунтів · українською</div>
-      <div class="meta"><a class="macsoon" href="#mac">Версія для Mac — у розробці</a></div>
+      <div class="meta"><a class="macsoon" href="#mac">Як встановити на Mac →</a></div>
 
       <div class="shot">
         <div class="bar"><span>Тихий ПК</span><span class="ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
@@ -363,16 +358,21 @@ footer a{color:var(--ink2)}
       </div>
     </section>
 
-    <!-- ===== Mac (коли вийде реліз — замінити позначку на кнопку завантаження) ===== -->
+    <!-- ===== Mac ===== -->
     <section id="mac" class="reveal">
-      <div class="mac">
-        <div class="eyebrow"><i></i>У розробці</div>
-        <h2>«Тихий ПК» буде і на Mac.</h2>
-        <p class="lead">Окрема програма для macOS у тому ж стилі. Завантажити її ще не можна: коли буде готова, напишемо в Telegram-каналі.</p>
-        <ul>
-          <li>Тихий режим</li><li>Датчики</li><li>Стан батареї</li><li>Очищення диска</li><li>Автоматика</li><li>Значок у рядку меню</li>
-        </ul>
-        <div class="cta"><a class="btn ghost" href="https://t.me/tyhyi_pk">Стежити в Telegram →</a></div>
+      <div class="head">
+        <h2>Тепер і на Mac.</h2>
+        <p>Одна програма для Intel і для Apple Silicon (M1 та новіші). Потрібна macOS 11 або новіша.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><h3>Завантаж</h3><p>Відкрий <b>TyhyiPK-mac.dmg</b> і перетягни «Тихий ПК» у «Програми».</p></div>
+        <div class="step"><h3>Дозволь відкрити</h3><p>Першого разу macOS зупинить програму. Зайди в <b>Системні налаштування → Приватність і безпека</b> та натисни <b>«Усе одно відкрити»</b>.</p></div>
+        <div class="step"><h3>Обери режим</h3><p>Натисни «Тихий» і один раз введи пароль у вікні macOS: без нього система не дає міняти режим живлення.</p></div>
+      </div>
+      <div class="cta maccta"><a class="btn primary dlmac" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.0/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити для Mac <span class="macver">1.0</span></a></div>
+      <div class="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/></svg>
+        <div>macOS зупиняє перший запуск, бо програма не має платного підпису Apple. Це перша версія для Mac: якщо щось не працює, напиши в <a class="issues" href="https://github.com/Dimonchikk/TyhyiPK/issues">GitHub</a>.</div>
       </div>
     </section>
 
@@ -382,10 +382,10 @@ footer a{color:var(--ink2)}
       <div class="faq">
         <details><summary>Це безпечно для мого ПК?</summary><p>Так. Тихі режими використовують стандартні налаштування живлення Windows і офіційний ліміт потужності відеокарти. Нічого не розганяється понад заводські межі, а режим «Звичайний» повертає все як було до першого запуску програми.</p></details>
         <details><summary>Антивірус каже, що це вірус. Що робити?</summary><p>Нові програми без платного сертифіката іноді помилково потрапляють під підозру, бо вони змінюють налаштування живлення. Програма не ставить себе в автозапуск без твого дозволу і не ховається. Microsoft перевірив інсталятор і підтвердив: шкідливого коду немає, хибну тривогу прибрано. Якщо Defender однаково щось показав — онови його («Безпека Windows» → «Оновлення захисту») і завантаж файл ще раз.</p></details>
-        <details><summary>Як оновити програму?</summary><p>Про кожну нову версію з описом змін пишемо в <a href="https://t.me/tyhyi_pk">Telegram-каналі</a>. Унизу бокового меню є синя кнопка <b>«Шукати оновлення»</b>. Коли вийде нова версія, вона сама стане «Оновити до …» — натисни, завантаж інсталятор і запусти: він закриє стару версію й поставить нову, налаштування збережуться.</p></details>
+        <details><summary>Як оновити програму?</summary><p>Програма оновлюється сама: завантажує нову версію, перевіряє її та ставить, коли комп’ютер ніхто не чіпає. Вимкнути це можна в «Параметрах». Унизу меню також є кнопка <b>«Шукати оновлення»</b>. Налаштування зберігаються, а про зміни пишемо в <a href="https://t.me/tyhyi_pk">Telegram-каналі</a>.</p></details>
         <details><summary>Навіщо драйвер PawnIO?</summary><p>Щоб бачити температуру й споживання процесора, програма читає датчики через бібліотеку LibreHardwareMonitor, а їй потрібен маленький драйвер PawnIO з цифровим підписом. Наприкінці встановлення програма запропонує відкрити його офіційний сайт <a href="https://pawnio.eu/">pawnio.eu</a> — завантаж і встанови звідти. Без драйвера все інше працює, просто частина датчиків показуватиме «—».</p></details>
-        <details><summary>Які потрібні вимоги?</summary><p>Windows 10 або 11. Потрібний .NET Framework 4 уже є в системі. Підходить і для ноутбуків, і для настільних ПК; режими відеокарти працюють з картами NVIDIA.</p></details>
-        <details><summary>Чи є версія для Mac?</summary><p>Ще ні, вона <a href="#mac">у розробці</a>. Про вихід напишемо в <a href="https://t.me/tyhyi_pk">Telegram-каналі</a>.</p></details>
+        <details><summary>Які потрібні вимоги?</summary><p>Mac: macOS 11 або новіша, Intel чи Apple Silicon. Windows: 10 або 11, потрібний .NET Framework 4 уже є в системі. Підходить і для ноутбуків, і для настільних ПК; режими відеокарти працюють з картами NVIDIA.</p></details>
+        <details><summary>Чи є версія для Mac?</summary><p>Так, для Intel і для Apple Silicon, macOS 11 або новіша. <a href="#mac">Завантажити й встановити</a>.</p></details>
         <details><summary>Це відкритий код?</summary><p>Так. Увесь код програми лежить у <a class="repo" href="https://github.com/Dimonchikk/TyhyiPK">репозиторії на GitHub</a> під ліцензією MIT, а інсталятор збирає сам GitHub прямо з цього коду — можна перевірити, що всередині.</p></details>
         <details><summary>Як повністю видалити програму?</summary><p>Через <b>Параметри → Програми → Тихий ПК → Видалити</b>. Або в самій програмі: «Автоматика» → «Видалити всі дані програми» — вона поверне налаштування Windows, прибере автозапуск, ярлики й усі свої файли.</p></details>
       </div>
@@ -395,9 +395,10 @@ footer a{color:var(--ink2)}
     <div class="get reveal">
       <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#fan"/></svg>
       <h2>Зроби свій ПК тихим.</h2>
-      <p class="lead">Версія <span class="ver">3.0</span> для Windows 10 і 11.</p>
+      <p class="lead">Для Windows 10 і 11 та для Mac з macOS 11 або новішою.</p>
       <div class="cta">
-        <a class="btn primary dl" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Завантажити <span class="ver">3.0</span></a>
+        <a class="btn primary dl" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Windows <span class="ver">3.0</span></a>
+        <a class="btn primary dlmac" href="https://github.com/Dimonchikk/TyhyiPK/releases/download/mac-1.0/TyhyiPK-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Для Mac <span class="macver">1.0</span></a>
         <a class="btn ghost rel" href="#install">Усі версії</a>
         <a class="btn tgb" href="https://t.me/tyhyi_pk"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M2.5 11.2 20.6 4.1c.8-.3 1.6.3 1.3 1.4l-3.1 14.6c-.2 1-.9 1.3-1.8.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2l-11 6.9-4.7-1.5c-1-.3-1-1 .2-1.5z"/></svg>Канал з оновленнями</a>
       </div>
@@ -417,7 +418,7 @@ footer a{color:var(--ink2)}
   // ===== Налаштування сайту =====
   // Якщо сайт лежить не на *.github.io, впиши сюди "користувач/репозиторій", напр. "dmytro/tyhyi-pk".
   var REPO = "";
-  var VERSION = "3.0";
+  var VERSION = "5.8";
   var SETUP = "Tykhyi-PK-setup.exe";
 
   // ----- посилання на завантаження -----
@@ -439,6 +440,16 @@ footer a{color:var(--ink2)}
     fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { if (j && j.tag_name) setVer(String(j.tag_name).replace(/^v/i, "")); })
+      .catch(function () {});
+    // Релізи для Mac мають теги mac-1.0, mac-1.1 … — беремо найновіший.
+    fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=30")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (l) {
+        var m = l.filter(function (x) { return !x.draft && /^mac-/.test(x.tag_name) && x.assets.some(function (a) { return a.name === "TyhyiPK-mac.dmg"; }); })[0];
+        if (!m) return;
+        document.querySelectorAll(".macver").forEach(function (s) { s.textContent = m.tag_name.slice(4); });
+        document.querySelectorAll(".dlmac").forEach(function (a) { a.href = "https://github.com/" + REPO + "/releases/download/" + m.tag_name + "/TyhyiPK-mac.dmg"; });
+      })
       .catch(function () {});
   }
 
