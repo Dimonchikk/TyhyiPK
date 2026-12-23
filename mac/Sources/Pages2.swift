@@ -520,6 +520,8 @@ enum Shots {
         func next() {
             guard !jobs.isEmpty else {
                 Theme.shared.set(.light)
+                let e = Engine.shared, d = ReportData.collect(e, e.s, "Тихий", e.procs, e.watts(e.s), e.cooling)
+                try? ReportView.render(d)?.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("report.png"))
                 save(NSHostingView(rootView: HStack(spacing: 20) { TimeGrid(value: 22 * 60) { _ in }; VStack(spacing: 14) { ForEach(Games.all.filter { $0.steam == nil }) { Cover(g: $0, w: 200) } } }.padding(20).background(C.bg)), "light-time", wait: true)
                 return
             }
@@ -575,6 +577,8 @@ enum Main {
         for c in Guard.checks() { print("guard \(c.title): \(c.value) \(String(describing: c.ok))") }
         print("disks \(Disks.list())"); print("autorun \(Autorun.list().prefix(5).map { $0.label })"); print("conns \(Net.connections(p).prefix(4).map { "\($0.app) \($0.remotes.count)" })")
         let c = Crashes.scan(); print("crashes \(c.panics.count) \(c.apps.count)")
+        let rd = ReportData.collect(Engine.shared, x, "Звичайний", p, (7, true), (nil, nil, 0))
+        print("report \(rd.model) | \(rd.system.map { "\($0.name): \($0.value)" }.joined(separator: " | "))")
         for i in Cleaner.items() { let u = i.paths(); print("clean \(i.id): \(u.count), allowed \(u.filter(Cleaner.allowed).count), \(F.bytes(u.reduce(0) { $0 + sizeOf($1) }))") }
         for u in ["", "Desktop", "Desktop/Диплом.docx", "Desktop/Знімок екрана/x.png", "Library", "Library/Caches", "Documents/x/y", "Library/Keychains/x", "../x/y"] { precondition(!Cleaner.allowed(App.home.appendingPathComponent(u)), "запобіжник: \(u)") }
         // Очищення справді видаляє дозволене й не чіпає решту.

@@ -182,67 +182,6 @@ struct TestPage: View {
     func row(_ r: ModeTest.R, _ base: ModeTest.R) -> some View { Stats([Stat("Температура", F.deg(r.temp)), Stat("Споживання", F.watt(r.watts)), Stat("Швидкість", "\(Int(100 * r.speed / max(1, base.speed)))%")]) }
 }
 
-struct ReportCard: View {
-    var e: Engine, disks: [DiskInfo], checks: [Check]
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack { Logo(size: 40); VStack(alignment: .leading) { Text("Звіт про Mac").t(20, .bold); Text(F.ua(Date(), "d MMMM yyyy, HH:mm")).t(12, .regular, C.ink2) }; Spacer() }
-            Card("Характеристики") { Row("Модель") { Text(Machine.model).t() }; Row("Чип") { Text(Machine.chip).t() }; Row("Пам'ять") { Text(F.ram(e.s.memTotal)).t() }; Row("Система") { Text(Machine.os).t() } }
-            Card("Зараз") {
-                Stats([Stat("Процесор", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu)), Stat("Споживання", F.watt(e.watts(e.s).0)), Stat("Пам'ять", F.ram(e.s.memUsed))])
-            }
-            Card("Стан") {
-                if let b = e.s.battery { Row("Батарея") { Text("\(F.pct(b.health)) ємності · \(F.plural(b.cycles, "цикл", "цикли", "циклів"))").t() } }
-                ForEach(disks) { d in Row(d.name) { Text(d.status == "Verified" ? "справний" : d.status == "Failing" ? "потребує уваги" : "стан невідомий").t() } }
-                Row("Вільно на диску") { Text("\(F.bytes(e.s.free)) з \(F.bytes(e.s.total))").t() }
-                Row("Захист macOS") { Text(checks.contains { $0.ok == false } ? "увімкнено не все" : "увімкнено").t() }
-            }
-            Card("Найважчі програми зараз") { ForEach(AppRow.group(e.procs).sorted { $0.cpu > $1.cpu }.prefix(5)) { a in Row(a.name) { Text("\(Int(a.cpu))% · \(F.bytes(a.mem))").t() } } }
-            Text("Тихий ПК \(App.version) для Mac").t(11, .regular, C.ink2)
-        }.padding(24).frame(width: 560).background(Theme.shared.look == .light ? C.hex(0xF5F5F7) : C.hex(0x161617))
-    }
-}
-struct ReportPage: View {
-    @EnvironmentObject var e: Engine
-    @State private var img: NSImage?
-    @State private var file: URL?
-    @State private var msg = "Одна картинка про твій Mac: зручно скинути, коли просиш допомоги."
-    @State private var busy = false
-    var body: some View {
-        VStack(spacing: 16) {
-            Hero(icon: "doc.richtext", color: C.hex(0x0071E3), title: img == nil ? "Звіт ще не зроблено" : "Звіт готовий", sub: msg)
-            HStack(spacing: 8) {
-                Btn("Зробити звіт", main: true, off: busy) { make() }
-                Btn("Скопіювати", off: img == nil) { copy() }
-                Btn("Показати файл", off: file == nil) { if let f = file { NSWorkspace.shared.activateFileViewerSelecting([f]) } }
-                Spacer()
-            }
-            Text("Ім'я користувача, серійний номер і IP-адреса у звіт не потрапляють.").t(12, .regular, C.ink2).frame(maxWidth: .infinity, alignment: .leading)
-            if let i = img { Image(nsImage: i).resizable().scaledToFit().frame(maxWidth: 560).cornerRadius(12) }
-        }
-    }
-    func copy() { if let i = img { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([i]); msg = "Скопійовано, встав у чат (⌘V)." } }
-    func make() {
-        busy = true
-        bg { let d = Disks.list(), c = Guard.checks()
-            ui {
-                busy = false
-                let v = NSHostingView(rootView: ReportCard(e: e, disks: d, checks: c).environmentObject(Nav()))
-                v.frame = CGRect(origin: .zero, size: v.fittingSize)
-                v.appearance = NSAppearance(named: Theme.shared.look == .light ? .aqua : .darkAqua)
-                v.layoutSubtreeIfNeeded()
-                guard let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
-                v.cacheDisplay(in: v.bounds, to: r)
-                let i = NSImage(size: v.bounds.size); i.addRepresentation(r); img = i
-                let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/Звіт Тихий ПК \(F.ua(Date(), "yyyy-MM-dd HH-mm")).png")
-                let saved = (try? r.representation(using: .png, properties: [:])?.write(to: u)) != nil
-                file = saved ? u : nil
-                copy()
-                msg = saved ? "Збережено на робочий стіл і скопійовано, встав у чат (⌘V)." : "Скопійовано, встав у чат (⌘V). Зберегти файл не вдалося."
-            } }
-    }
-}
-
 // ── Помічник ──
 struct Msg: Identifiable { let id = UUID(); var me: Bool, text: String, acts: [(String, () -> Void)] = [] }
 final class Helper: ObservableObject {
