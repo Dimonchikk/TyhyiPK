@@ -1,4 +1,4 @@
-﻿// Тихий ПК — сторінка «Огляд → Шумомір». Вимірювання — в Noise.cs.
+﻿// Тихий ПК — сторінка «Тиша → Шумомір». Вимірювання — в Noise.cs.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,7 +11,7 @@ namespace TyhyiPK
 {
     partial class MainForm
     {
-        const int SubNoise = 2;            // підрозділ «Огляду»
+        const int SubNoise = 1;            // підрозділ «Тиші»
         const double NoiseCal0 = 95;       // звичайний мікрофон ноутбука: 0 дБ цифрових ≈ 95 дБ звуку
         Page noiseSec, noiseView;
         HeroCard heroNoise;
@@ -186,6 +186,7 @@ namespace TyhyiPK
             if (noTest) return;
             if (perfTest) { NoiseHero("Зачекай трохи.", "Зараз триває «Тест режимів».", Ui.Orange); return; }
             if (!cpu.Available) { NoiseHero("Порівняти не вийде.", "Режими процесора зараз недоступні.", Ui.Orange); return; }
+            if (player.Playing) StopSounds();      // тихі звуки завадили б слухати
             StartMic();
             noTest = perfTest = true;      // автоматика й самооновлення чекають
             noCancel = false;

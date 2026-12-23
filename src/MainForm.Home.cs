@@ -169,11 +169,14 @@ namespace TyhyiPK
             pageGfx = View(gfxSec);
             uninstView = View(uninstSec);
             noiseView = View(noiseSec);
+            scoreView = View(scoreSec);
+            soundView = View(soundSec);
+            calmView = View(calmSec);
 
             // Розділ → підрозділи (як у боковому меню): назви, сторінки й підписи під заголовком.
             nav.Subs = new[]
             {
-                new[] { "Зведення", "Тест режимів", "Шумомір", "Звіт про ПК" },
+                new[] { "Зведення", "Тест режимів", "Звіт про ПК" },
                 null,
                 sensNames.ToArray(),
                 new[] { "Запущені", "Автозапуск", "Видалення" },
@@ -183,10 +186,11 @@ namespace TyhyiPK
                 new[] { "Антивірус", "Майнери", "Мережа" },
                 new[] { "Очищення", "Windows", "Збої", "Інтернет" },
                 null,
+                new[] { "Оцінка", "Шумомір", "Звуки", "Тиха година" },
             };
             views = new[]
             {
-                new[] { pageModes, testView, noiseView, svcPages[7] },
+                new[] { pageModes, testView, svcPages[7] },
                 new[] { pageAgent },
                 sensViews.ToArray(),
                 new[] { pageProcs, autorunView, uninstView },
@@ -196,13 +200,14 @@ namespace TyhyiPK
                 new[] { svcPages[0], svcPages[1], svcPages[2] },
                 new[] { svcPages[3], svcPages[5], svcPages[6], svcPages[4] },
                 new[] { pageIcon },
+                new[] { scoreView, noiseView, soundView, calmView },
             };
             var sensSubs = new List<string> { "Температури, навантаження й споживання наживо." };
             if (hasBattery) sensSubs.Add("Знос і заряд батареї — як «Стан батареї» в iPhone.");
             sensSubs.AddRange(new[] { "Стан SSD і жорстких дисків.", "Чи не час почистити ПК від пилу." });
             viewSubs = new[]
             {
-                new[] { "Твій комп'ютер з першого погляду.", "Що дає «Тихий» режим саме на твоєму ПК.", "Наскільки гучно працює ПК.", "Одна картинка про ПК, щоб попросити допомоги." },
+                new[] { "Твій комп'ютер з першого погляду.", "Що дає «Тихий» режим саме на твоєму ПК.", "Одна картинка про ПК, щоб попросити допомоги." },
                 null,
                 sensSubs.ToArray(),
                 new[] { "Що працює зараз.", "Що стартує разом з Windows.", "Прибирає програму разом із залишками." },
@@ -212,6 +217,7 @@ namespace TyhyiPK
                 new[] { "Антивірус і брандмауер Windows.", "Хто вантажить ПК, коли ти ним не користуєшся.", "Які програми зараз в інтернеті." },
                 new[] { "Звільни місце на диску.", "Цілісність системних файлів.", "Сині екрани й вильоти програм.", "Швидкість, пінг і VPN." },
                 null,
+                new[] { "Наскільки тихо працює ПК і що ще можна зробити.", "Наскільки гучно працює ПК.", "Дощ, море чи вогнище замість гулу вентиляторів.", "Тиша на вибраний час одним натиском." },
             };
             nav.SubClicked += GoSub;
             RefreshNavDots();
@@ -224,6 +230,7 @@ namespace TyhyiPK
             heroTest = AddHero(testView, "Тест ще не проводився.", "Дізнайся, наскільки «Тихий» режим холодніший на твоєму ПК.", "gauge");
             heroNoise = AddHero(noiseView, "", "", "ear");
             ShowNoiseIdle();
+            InitSilenceViews();
             heroProcs = AddHero(pageProcs, "Програми, що працюють зараз.", "", "apps");
             heroAutorun = AddHero(autorunView, "Автозапуск.", "Читаю список…", "apps");
             heroUninst = AddHero(uninstView, "Читаю список програм…", "", "apps");

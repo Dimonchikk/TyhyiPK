@@ -159,6 +159,7 @@ namespace TyhyiPK
             if (svc >= 0) OnSvcShown(svc);
             if (show == pageHome) UpdateHome();
             if (show == pageAgent) OnAgentShown();
+            if (i == SecCalm) OnSilenceShown(show);
             if (fanTimer != null) ApplyTraySettings();
             if (layoutReady) PlaceHeader();
         }
@@ -228,6 +229,7 @@ namespace TyhyiPK
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            if (Settings.GetBool("CalmHotkey", true)) HookKey(true, false);
             Ui.StyleCaption(this);
         }
     
@@ -267,6 +269,7 @@ namespace TyhyiPK
             }
             stop = true;
             NoiseExit();
+            SilenceExit();
             Lhm.ResetGpuFans();
             Energy.Save();
             GameStats.Save();
@@ -279,6 +282,7 @@ namespace TyhyiPK
             exiting = true;
             stop = true;
             NoiseExit();
+            SilenceExit();
             Lhm.ResetGpuFans();
             Energy.Save();
             GameStats.Save();
@@ -390,6 +394,7 @@ namespace TyhyiPK
             runningGame = game;
             string ecoWhy;
             if (WantEco(out ecoWhy)) { kind = "eco"; return ecoWhy; }
+            if (CalmOn) { kind = "calm"; return null; }
             if (!tgGame.Checked) game = null;
             if (game != null) { kind = "game"; return game; }
             if (runningAi == null) aiDismissed = false;
@@ -426,6 +431,7 @@ namespace TyhyiPK
             string game = CurrentReason(out kind);
             string target = kind == "game" ? (GameStats.ModeFor(game) ?? GameModeKeys[Math.Max(0, segGame.Selected)])
                 : kind == "eco" ? "eco"
+                : kind == "calm" ? "quiet"
                 : kind == "ai" ? "ai"
                 : kind == "battery" ? QuietModeKeys[Math.Max(0, segBattery.Selected)]
                 : kind == "night" ? QuietModeKeys[Math.Max(0, segNight.Selected)]
@@ -462,6 +468,8 @@ namespace TyhyiPK
                     : "Запущено гру «" + game + "», але режим вибрано вручну — автоматика чекає, поки гра закриється.";
             else if (kind == "eco")
                 status = EcoStatus(autoActive, game);
+            else if (kind == "calm")
+                status = autoActive ? "Тиха година до " + calmTill.ToLocalTime().ToString("HH:mm") + "." : "Іде тиха година, але режим вибрано вручну.";
             else if (kind == "ai")
                 status = game == "вручну" ? (autoActive ? "Увімкнено «ШІ» — відеокарта на 90%, вентилятори крутяться примусово." : "«ШІ» увімкнено, але режим карти вибрано вручну.")
                     : autoActive ? "Працює ШІ-модель (" + game + ") — відеокарта в режимі «ШІ», вентилятори крутяться примусово."

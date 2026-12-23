@@ -338,7 +338,7 @@ namespace TyhyiPK
         // Ключ /noisetest: перевірити розрахунок і, якщо є мікрофон, послухати кілька секунд. Пише результат у файл.
         public static string SelfTest(int seconds)
         {
-            string bad = Ear.Test();
+            string bad = Ear.Test() ?? CalmSynth.Test(null) ?? SilenceScore.Test() ?? CmdSearch.Test();
             if (bad != null) return "ПОМИЛКА " + bad;
             var inv = CultureInfo.InvariantCulture;
             var lv = new List<double>();
