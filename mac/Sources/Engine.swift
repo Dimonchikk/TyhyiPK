@@ -57,6 +57,8 @@ enum Quiet {
         ready = FileManager.default.fileExists(atPath: rule) && run("/usr/bin/sudo", ["-n", "-l", "/usr/bin/pmset", "-a", key, "1"]).code == 0
     }
 
+    /// Режим, який треба повернути, якщо програму закриють посеред тесту.
+    static var unfinished: Int?
     static func current() -> Int {
         let o = run("/usr/bin/pmset", ["-g"]).out
         for line in o.split(separator: "\n") {
@@ -302,6 +304,7 @@ final class Engine: ObservableObject {
     func quit() {
         if App.demo { return }
         save()
+        if let v = Quiet.unfinished { run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", Quiet.key, "\(v)"]) }
         Quiet.restore()
         // Режим, який увімкнула сама автоматика, після виходу не лишаємо.
         if mode != userMode, !eco { _ = Quiet.apply(userMode == .veryQuiet ? .quiet : userMode, procs: []) }

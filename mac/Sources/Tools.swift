@@ -669,6 +669,7 @@ final class ModeTest: ObservableObject {
         guard Quiet.low, Quiet.ready else { error = Quiet.low ? "Спершу дозволь перемикати режими на «Зведенні»." : "На цьому Mac немає режиму малого споживання, порівнювати нічого."; return }
         error = nil; normal = nil; quiet = nil; step = "Починаю…"
         let before = Quiet.current()
+        Quiet.unfinished = before
         bg {
             run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", Quiet.key, "0"])
             let a = self.load("Звичайний режим", 0, e)
@@ -676,7 +677,7 @@ final class ModeTest: ObservableObject {
             Thread.sleep(forTimeInterval: 30)
             run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", Quiet.key, "1"])
             let b = self.load("Тихий режим", 0.55, e)
-            run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", Quiet.key, "\(before)"])
+            run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", Quiet.key, "\(before)"]); Quiet.unfinished = nil
             ui { self.quiet = b; self.step = nil; self.progress = 1 }
         }
     }

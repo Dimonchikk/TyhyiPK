@@ -227,6 +227,7 @@ final class Noise: ObservableObject {
     func cancelTest() { cancel = true }
     private func run3() {
         let before = Quiet.current(), total = 122.0
+        Quiet.unfinished = before
         func mode(_ v: String) { run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", Quiet.key, v]) }
         var gone = 0.0
         func wait(_ sec: Double, _ t: String) { for _ in 0..<Int(sec) { if cancel { return }; let left = Int(total - gone); ui { self.step = "\(t) · ще \(left) с"; self.progress = gone / total }; Thread.sleep(forTimeInterval: 1); gone += 1 } }
@@ -242,7 +243,7 @@ final class Noise: ObservableObject {
         let a = listen("«Звичайний»: слухаю, помовч трохи")
         mode("1"); wait(49, "«Тихий»: чекаю, доки вентилятори сповільняться")
         let b = listen("«Тихий»: слухаю, помовч трохи")
-        load.stop(); mode("\(before)")
+        load.stop(); mode("\(before)"); Quiet.unfinished = nil
         ui {
             self.step = nil; self.progress = 0
             if self.cancel { self.error = self.on ? "Порівняння зупинено." : nil; return }
@@ -263,8 +264,17 @@ final class Noise: ObservableObject {
 
     func demo() {
         on = true; db = 36.4; tone = 238
-        bands = (0..<Ear.bandCount).map { i in max(0.06, 0.62 * exp(-pow((Double(i) - 8) / 7, 2)) + 0.16 * exp(-pow((Double(i) - 19) / 3, 2)) + 0.05 * sin(Double(i) * 1.7)) }
-        line = (0..<240).map { i in (Date().addingTimeInterval(Double(i - 240) / 2), 36 + 1.2 * sin(Double(i) / 14) + (i > 90 && i < 130 ? 7 * sin(Double(i - 90) / 40 * .pi) : 0)) }
+        for i in 0..<Ear.bandCount {
+            let x = Double(i), low = (x - 8) / 7, high = (x - 19) / 3
+            let v = 0.62 * exp(-low * low) + 0.16 * exp(-high * high)
+            bands[i] = max(0.06, v + 0.05 * sin(x * 1.7))
+        }
+        for i in 0..<240 {
+            let x = Double(i), t = Date().addingTimeInterval((x - 240) / 2)
+            var y = 36 + 1.2 * sin(x / 14)
+            if i > 90 && i < 130 { y += 7 * sin((x - 90) / 40 * Double.pi) }
+            line.append((t, y))
+        }
         results = [NoiseResult(time: Date().addingTimeInterval(-86400 * 20), idle: -64, normal: -49.5, quiet: -56, clean: true), NoiseResult(idle: -64, normal: -50, quiet: -57, clean: true)]
     }
 }
