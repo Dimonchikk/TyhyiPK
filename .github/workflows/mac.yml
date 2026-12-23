@@ -8,29 +8,28 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-14]     # Intel і Apple Silicon, різні версії macOS
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Зібрати
         run: ./mac/build.sh
       - name: Перевірити датчики й списки
         run: '"mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --probe'
-      - name: Перевірити Intel-частину
-        continue-on-error: true
-        run: |
-          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
-          arch -x86_64 "mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --probe
       - name: Знімки вікон
         continue-on-error: true
         timeout-minutes: 3
         run: '"mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --demo mac/build/shots'
       - uses: actions/upload-artifact@v4
         with:
-          name: TyhyiPK-mac
+          name: TyhyiPK-mac-${{ matrix.os }}
           path: |
             mac/build/TyhyiPK-mac.dmg
             mac/build/TyhyiPK-mac.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: shots
+          name: shots-${{ matrix.os }}
           path: mac/build/shots
