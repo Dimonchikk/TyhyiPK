@@ -17,6 +17,8 @@ namespace TyhyiPK
         public RegistryHive Hive;
         public RegistryView View;
         public double Size;                 // байти, за даними самого інсталятора
+        public DateTime Date;               // коли встановлено (MinValue — невідомо)
+        public string Appx;                 // повна назва пакета, якщо програма з Microsoft Store
         public string Path { get { return "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + SubKey; } }
         public bool Driver { get { return Regex.IsMatch(Name, "driver|драйвер|chipset", RegexOptions.IgnoreCase) || Regex.IsMatch(Publisher, "^(NVIDIA|Advanced Micro|Intel|Realtek)", RegexOptions.IgnoreCase); } }
     }
@@ -65,6 +67,7 @@ namespace TyhyiPK
                                 catch { }
                 }
                 catch { }
+            try { res.AddRange(StoreApps.List()); } catch { }
             return res.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
@@ -90,6 +93,9 @@ namespace TyhyiPK
                     }
                     catch { }
             }
+            DateTime dt;
+            if (DateTime.TryParseExact(s("InstallDate"), "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out dt)) p.Date = dt;
+            else try { if (p.Location != "" && Directory.Exists(p.Location)) p.Date = Directory.GetCreationTime(p.Location); } catch { }
             try { p.Size = Convert.ToDouble(a.GetValue("EstimatedSize", 0)) * 1024; } catch { }
             return p;
         }
@@ -119,6 +125,7 @@ namespace TyhyiPK
 
         public static bool Exists(Prog p)
         {
+            if (p.Appx != null) return StoreApps.Exists(p.Appx);
             try { using (var b = RegistryKey.OpenBaseKey(p.Hive, p.View)) using (var k = b.OpenSubKey(p.Path)) return k != null; }
             catch { return true; }
         }
@@ -126,6 +133,7 @@ namespace TyhyiPK
         // Запустити штатний деінсталятор і дочекатися, доки програма зникне зі списку. null — видалено, інакше пояснення.
         public static string RunOwn(Prog p, Func<bool> stop)
         {
+            if (p.Appx != null) return StoreApps.Remove(p.Appx);
             string exe, args;
             if (!Split(p.Command, out exe, out args)) return "У цієї програми немає деінсталятора.";
             if (exe.IndexOf('\\') >= 0 && !File.Exists(exe)) return "Файл деінсталятора зник.";
@@ -256,7 +264,7 @@ namespace TyhyiPK
             foreach (string d in Dirs(r)) try { l.AddRange(Directory.GetFiles(d, "*.lnk")); } catch { }
             return l;
         }
-        static double SizeOf(string d)
+        public static double SizeOf(string d)
         {
             double s = 0;
             var q = new Stack<string>(); q.Push(d);
@@ -325,6 +333,133 @@ namespace TyhyiPK
         {
             try { using (var b = RegistryKey.OpenBaseKey(x.Hive, x.View)) b.DeleteSubKeyTree(x.Path, false); return true; }
             catch { return false; }
+        }
+    }
+}
+
+namespace TyhyiPK
+{
+    // Програми з Microsoft Store (ChatGPT, WhatsApp, Clipchamp…). Їх Windows видаляє повністю, без залишків.
+    static class StoreApps
+    {
+        const string Repo = "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages";
+        // Без цих пакетів ламається сама Windows або магазин.
+        static readonly Regex Keep = new Regex("^(Microsoft\\.(WindowsStore|StorePurchaseApp|DesktopAppInstaller|SecHealthUI|VCLibs|NET|UI\\.Xaml|WindowsAppRuntime|WinAppRuntime|Services\\.Store|LanguageExperiencePack|Windows\\.)|MicrosoftWindows\\.|windows\\.|NcsiUwpApp)", RegexOptions.IgnoreCase);
+        public static readonly Regex Full = new Regex("^[A-Za-z0-9.\\-]+_[0-9.]+_[a-z0-9]+_[A-Za-z0-9.\\-~]*_[a-z0-9]+$", RegexOptions.IgnoreCase);
+        static readonly Dictionary<string, double> sizes = new Dictionary<string, double>();
+
+        [System.Runtime.InteropServices.DllImport("shlwapi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int SHLoadIndirectString(string src, StringBuilder dst, uint n, IntPtr zero);
+
+        public static bool Exists(string full) { try { using (var k = Registry.CurrentUser.OpenSubKey(Repo + "\\" + full)) return k != null; } catch { return true; } }
+
+        public static List<Prog> List()
+        {
+            var res = new List<Prog>();
+            string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
+            using (var k = Registry.CurrentUser.OpenSubKey(Repo))
+                if (k != null)
+                    foreach (string full in k.GetSubKeyNames())
+                        try
+                        {
+                            if (!Full.IsMatch(full) || Keep.IsMatch(full)) continue;
+                            using (var a = k.OpenSubKey(full))
+                            {
+                                string root = a.GetValue("PackageRootFolder") as string ?? "";
+                                if (root == "" || root.StartsWith(win, StringComparison.OrdinalIgnoreCase)) continue;
+                                var p = Parse(File.ReadAllText(Path.Combine(root, "AppxManifest.xml")), full, root, a.GetValue("DisplayName") as string);
+                                if (p == null) continue;
+                                p.Date = Directory.GetCreationTime(root);
+                                double sz; lock (sizes) if (sizes.TryGetValue(full, out sz)) p.Size = sz;
+                                res.Add(p);
+                            }
+                        }
+                        catch { }
+            return res;
+        }
+
+        // null — це бібліотека чи ресурс, а не програма.
+        public static Prog Parse(string manifest, string full, string root, string display)
+        {
+            var x = new System.Xml.XmlDocument { XmlResolver = null };
+            x.LoadXml(manifest);
+            Func<string, string> t = n => { var e = x.SelectSingleNode("/*[local-name()='Package']/*[local-name()='Properties']/*[local-name()='" + n + "']"); return e == null ? "" : e.InnerText.Trim(); };
+            if (t("Framework").ToLowerInvariant() == "true" || t("ResourcePackage").ToLowerInvariant() == "true") return null;
+            if (x.SelectSingleNode("//*[local-name()='Applications']/*[local-name()='Application']") == null) return null;
+            string id = full.Split('_')[0];
+            var p = new Prog { Appx = full, SubKey = full, Location = root, Version = full.Split('_')[1] };
+            foreach (string c in new[] { display, t("DisplayName") }) { string r = Resolve(c, full, id); if (r != "") { p.Name = r; break; } }
+            if (p.Name == "") p.Name = Regex.Replace(id.Substring(id.LastIndexOf('.') + 1), "(?<=[a-z])(?=[A-Z])", " ");
+            string pub = t("PublisherDisplayName");
+            p.Publisher = pub.StartsWith("ms-resource", StringComparison.OrdinalIgnoreCase) ? "Microsoft Store" : pub;
+            var v = x.SelectSingleNode("//*[local-name()='VisualElements']/@Square44x44Logo");
+            p.IconPath = Logo(root, v != null ? v.Value : t("Logo"));
+            return p;
+        }
+
+        static string Resolve(string s, string full, string id)
+        {
+            s = (s ?? "").Trim();
+            if (s == "") return "";
+            if (!s.StartsWith("@") && !s.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) return s;
+            var tries = new List<string>();
+            if (s.StartsWith("@")) tries.Add(s);
+            else
+            {
+                string key = s.Substring(12).TrimStart('/');
+                tries.Add("@{" + full + "? ms-resource://" + id + "/" + key + "}");
+                tries.Add("@{" + full + "? ms-resource://" + id + "/Resources/" + key + "}");
+            }
+            foreach (string q in tries)
+                try { var b = new StringBuilder(512); if (SHLoadIndirectString(q, b, 512, IntPtr.Zero) == 0 && b.Length > 0 && b[0] != '@') return b.ToString(); } catch { }
+            return "";
+        }
+
+        // «Assets\Logo.png» на диску лежить як Logo.scale-200.png чи Logo.targetsize-48.png: беремо найбільший до 256 точок.
+        static string Logo(string root, string rel)
+        {
+            try
+            {
+                string f = Path.Combine(root, rel.Replace('\\', Path.DirectorySeparatorChar)), dir = Path.GetDirectoryName(f), b = Path.GetFileNameWithoutExtension(f);
+                var l = Directory.GetFiles(dir, b + "*.png").Where(q => q.IndexOf("contrast", StringComparison.OrdinalIgnoreCase) < 0).ToList();
+                Func<string, int> rank = q =>
+                {
+                    var m = Regex.Match(q, "targetsize-(\\d+)", RegexOptions.IgnoreCase);
+                    if (m.Success) return int.Parse(m.Groups[1].Value);
+                    m = Regex.Match(q, "scale-(\\d+)", RegexOptions.IgnoreCase);
+                    return m.Success ? int.Parse(m.Groups[1].Value) * 44 / 100 : 44;
+                };
+                return l.Where(q => rank(q) <= 256).OrderByDescending(rank).ThenBy(q => q.Length).FirstOrDefault();
+            }
+            catch { return null; }
+        }
+
+        // Розміри рахуються довго, тому окремо й один раз на пакет.
+        public static bool Measure(List<Prog> l, Func<bool> stop)
+        {
+            bool any = false;
+            foreach (var p in l.Where(q => q.Appx != null && q.Size == 0))
+            {
+                if (stop()) return any;
+                double s = Uninstaller.SizeOf(p.Location);
+                lock (sizes) sizes[p.Appx] = s;
+                p.Size = s; any = true;
+            }
+            return any;
+        }
+
+        public static string Remove(string full)
+        {
+            if (!Full.IsMatch(full)) return "Незвична назва пакета.";
+            try
+            {
+                string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0\\powershell.exe");
+                using (var pr = Process.Start(new ProcessStartInfo(ps, "-NoProfile -NonInteractive -Command \"Remove-AppxPackage -Package '" + full + "' -ErrorAction Stop\"") { UseShellExecute = false, CreateNoWindow = true }))
+                    if (!pr.WaitForExit(180000)) return "Windows не встигла видалити програму.";
+            }
+            catch (Exception ex) { return "Windows не видалила програму: " + ex.Message; }
+            for (int i = 0; i < 15 && Exists(full); i++) System.Threading.Thread.Sleep(400);
+            return Exists(full) ? "Windows не дозволила видалити цю програму." : null;
         }
     }
 }

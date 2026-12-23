@@ -53,7 +53,7 @@ try {
     if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
     if (!(Test-Path $csc)) { throw 'Не знайдено компілятор .NET Framework 4 (csc.exe).' }
     $cargs = @('/nologo', '/target:winexe', '/optimize+', '/codepage:65001', '/utf8output', '/win32icon:app.ico', '/out:TyhyiPK.exe',
-        '/r:System.dll', '/r:System.Core.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Management.dll')
+        '/r:System.dll', '/r:System.Core.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Management.dll', '/r:System.Xml.dll')
     $dlls = @(Get-ChildItem $lib -Filter *.dll -ErrorAction SilentlyContinue)
     foreach ($d in $dlls) { $cargs += ('/resource:' + $d.FullName + ',lhm.' + $d.Name) }
     if (Test-Path $licFile) { $cargs += ('/resource:' + $licFile + ',lhm.LICENSE.txt') }

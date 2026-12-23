@@ -831,7 +831,11 @@ namespace TyhyiPK
             img = null;
             try
             {
-                if (System.IO.File.Exists(path))
+                if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (System.IO.File.Exists(path)) using (var src = Image.FromFile(path)) img = new Bitmap(src, new Size(64, 64));
+                }
+                else if (System.IO.File.Exists(path))
                     using (var ic = Icon.ExtractAssociatedIcon(path))
                         if (ic != null) img = new Icon(ic, 32, 32).ToBitmap();
             }
@@ -1208,6 +1212,93 @@ namespace TyhyiPK
                     Ui.Text(g, money, Ui.Caps, mr, Ui.Ink2, Ui.Center);
                 }
             }
+        }
+    }
+}
+
+namespace TyhyiPK
+{
+    // Програми плитками, як у «Налаштування → Інстальовані програми»: значок, назва, розмір і дата, меню «…».
+    class AppGrid : UiControl
+    {
+        List<InfoItem> items = new List<InfoItem>();
+        int hover = -1, scroll;
+        public int Selected = -1;
+        public string EmptyText = "";
+        public event Action<InfoItem, Point> Menu;
+
+        int Gap { get { return Ui.S(6); } }
+        int Cols { get { return Math.Max(1, (Width + Gap) / Ui.S(236)); } }
+        int RowH { get { return Ui.S(66); } }
+        int Rows { get { return (items.Count + Cols - 1) / Cols; } }
+        int VisibleRows { get { return Math.Max(1, Height / RowH); } }
+        int TileW { get { return (Width - Ui.S(8) - Gap * (Cols - 1)) / Cols; } }
+        public InfoItem SelectedItem { get { return Selected >= 0 && Selected < items.Count ? items[Selected] : null; } }
+
+        public void SetItems(List<InfoItem> list)
+        {
+            var old = SelectedItem;
+            items = list;
+            Selected = old == null ? -1 : items.FindIndex(i => i.Title == old.Title && i.Sub == old.Sub);
+            scroll = Math.Max(0, Math.Min(scroll, Rows - VisibleRows));
+            Invalidate();
+        }
+
+        Rectangle Tile(int i) { return new Rectangle(i % Cols * (TileW + Gap), (i / Cols - scroll) * RowH, TileW, RowH - Gap); }
+        int HitTest(Point p)
+        {
+            for (int i = scroll * Cols; i < items.Count; i++) { var r = Tile(i); if (r.Contains(p)) return i; if (r.Y > Height) break; }
+            return -1;
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); scroll = Math.Max(0, Math.Min(scroll, Rows - VisibleRows)); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = Prep(e);
+            if (items.Count == 0) { Ui.Text(g, EmptyText, Ui.Body, ClientRectangle, Ui.Ink2, Ui.Center); return; }
+            for (int i = scroll * Cols; i < items.Count; i++)
+            {
+                var r = Tile(i);
+                if (r.Y > Height) break;
+                var it = items[i];
+                Ui.FillRound(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Ui.S(10), i == Selected ? Ui.RowSel : i == hover ? Ui.FillHover : Ui.Fill);
+                float s = Ui.S(32);
+                AppIcons.Draw(g, it, new RectangleF(r.X + Ui.S(12), r.Y + (r.Height - s) / 2f, s, s));
+                int x = r.X + Ui.S(54), w = r.Right - Ui.S(34) - x;
+                Ui.Text(g, it.Title, Ui.BodySemi, new Rectangle(x, r.Y + Ui.S(10), w, Ui.S(20)), Ui.Ink, Ui.Left);
+                Ui.Text(g, it.Sub, Ui.Small, new Rectangle(x, r.Y + Ui.S(31), w, Ui.S(17)), Ui.Ink2, Ui.Left);
+                using (var b = new SolidBrush(Ui.Ink2))
+                    for (int d = -1; d <= 1; d++) g.FillEllipse(b, r.Right - Ui.S(19) + d * Ui.S(5) - Ui.S(1.5f), r.Y + r.Height / 2f - Ui.S(1.5f), Ui.S(3), Ui.S(3));
+            }
+            if (Rows > VisibleRows)
+                Ui.FillRound(g, new RectangleF(Width - Ui.S(4), Height * (float)scroll / Rows + 2, Ui.S(3), Height * (float)VisibleRows / Rows - 4), Ui.S(1.5f), Ui.Ink3);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            int ns = Math.Max(0, Math.Min(Rows - VisibleRows, scroll - Math.Sign(e.Delta)));
+            if (ns == scroll) return;
+            scroll = ns; Invalidate();
+            var h = e as HandledMouseEventArgs;
+            if (h != null) h.Handled = true;
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Focus(); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int h = HitTest(e.Location);
+            if (h != hover) { hover = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+        protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            int i = HitTest(e.Location);
+            if (i < 0) return;
+            Selected = i; Invalidate();
+            if (Menu != null) Menu(items[i], e.Location);
         }
     }
 }
