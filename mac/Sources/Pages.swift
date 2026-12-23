@@ -37,8 +37,9 @@ struct HomePage: View {
         VStack(spacing: 16) {
             hero
             AuthCard()
-            Cols { modes; numbers }
-            state
+            modes
+            numbers
+            Cols { TempCard(height: 206); state }
         }.onAppear { if checks.isEmpty { bg { let c = Guard.checks(), d = Disks.list(); ui { checks = c; disks = d } } } }
     }
     var hero: Hero {
@@ -61,36 +62,102 @@ struct HomePage: View {
         return e.mode.note
     }
     var modes: some View {
-        let list: [(Mode, String)] = Mode.allCases.filter { $0 != .power || Quiet.high }.map { ($0, $0.title) }
-        let sel: Mode? = e.eco || e.ai ? nil : e.mode
-        return Card("Режим", e.autoReason.map { "автоматика: \($0)" }) {
-            Pick(items: list, sel: sel, color: HomePage.tint) { e.pick($0) }
-            Text(modeNote).t(13, .regular, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-            Line()
-            HStack(spacing: 8) { Btn(e.eco ? "Вимкнути «Еко»" : "Еко", main: e.eco) { e.toggleEco() }; Btn(e.ai ? "Вимкнути «ШІ»" : "ШІ", main: e.ai) { e.toggleAI() }; Spacer() }
+        Card("Режим", e.autoReason.map { "автоматика: \($0)" }) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(Mode.allCases.filter { $0 != .power || Quiet.high }) { m in
+                    tile(HomePage.icon(m), m.title, HomePage.short(m), HomePage.tint(m), !e.eco && !e.ai && e.mode == m) { e.pick(m) }
+                }
+                tile("leaf.fill", "Еко", "Коли немає світла", C.hex(0x1E8E5A), e.eco) { e.toggleEco() }
+                tile("sparkles", "ШІ", "Для локальних моделей", C.hex(0x7B5CFF), e.ai) { e.toggleAI() }
+            }.fixedSize(horizontal: false, vertical: true)
+            Text(modeNote).t(13, .regular, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
         }
     }
-    var numbers: some View {
-        let fan: String = e.s.fan.map { $0 < 1 ? "стоїть" : "\(Int($0)) об/хв" } ?? "немає"
-        let a = [Stat("Процесор", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu)), Stat("Відеоядра", F.pct(e.s.gpu))]
-        let b = [Stat("Споживання", F.watt(e.watts(e.s).0)), Stat("Пам'ять", F.ram(e.s.memUsed)), Stat("Вентилятор", fan)]
-        return Card("Показники", Machine.chip) { Stats(a); Line(); Stats(b) }
+    static func icon(_ m: Mode) -> String {
+        switch m {
+        case .veryQuiet: return "moon.zzz.fill"
+        case .quiet: return "speaker.wave.1.fill"
+        case .normal: return "speedometer"
+        case .power: return "hare.fill"
+        }
     }
+    static func short(_ m: Mode) -> String {
+        switch m {
+        case .veryQuiet: return "Найменше шуму"
+        case .quiet: return "Тихіше й холодніше"
+        case .normal: return "Як задумано в macOS"
+        case .power: return "Усе на повну"
+        }
+    }
+    func tile(_ icon: String, _ title: String, _ sub: String, _ c: Color, _ on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundColor(on ? c : .white).frame(width: 32, height: 32)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(on ? Color.white : c))
+                    Spacer(minLength: 0)
+                    if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundColor(.white) }
+                }.padding(.bottom, 8)
+                Text(title).t(14, .semibold, on ? .white : nil).lineLimit(1).minimumScaleFactor(0.8)
+                Text(sub).t(12, .regular, on ? Color.white.opacity(0.9) : C.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? c : C.field)).contentShape(Rectangle())
+        }.buttonStyle(PlainButtonStyle()).accessibilityLabel(Text(title + (on ? ", увімкнено" : "")))
+    }
+
+    struct Num { var icon: String, color: Color, name: String, value: String, part: Double?, note: String }
+    var nums: [Num] {
+        let mem = e.s.memUsed / e.s.memTotal, disk = (e.s.total - e.s.free) / e.s.total
+        let last: Num = e.s.fan.map { Num(icon: "wind", color: C.hex(0x1E8E8E), name: "Вентилятор", value: $0 < 1 ? "стоїть" : "\(Int($0))", part: nil, note: "обертів за хвилину") }
+            ?? Num(icon: "internaldrive.fill", color: C.hex(0x5F6B7A), name: "Диск", value: F.bytes(e.s.free), part: disk, note: "вільно, заповнений на \(F.pct(disk * 100))")
+        return [
+            Num(icon: "thermometer", color: C.hex(0xE8590C), name: "Температура", value: F.deg(e.s.hot), part: e.s.hot.map { $0 / 105 }, note: "найгарячіше місце"),
+            Num(icon: "cpu", color: C.hex(0x0071E3), name: "Процесор", value: F.pct(e.s.cpu), part: e.s.cpu / 100, note: "зайнятий зараз"),
+            Num(icon: "display", color: C.hex(0x7B5CFF), name: "Відеоядра", value: F.pct(e.s.gpu), part: (e.s.gpu ?? 0) / 100, note: "зайняті зараз"),
+            Num(icon: "memorychip", color: C.hex(0x248A3D), name: "Пам'ять", value: F.ram(e.s.memUsed), part: mem, note: "із \(Int(e.s.memTotal / 1073741824)) ГБ, це \(F.pct(mem * 100))"),
+            Num(icon: "bolt.fill", color: C.hex(0xC98A00), name: "Споживання", value: F.watt(e.watts(e.s).0), part: nil, note: "бере весь Mac"), last]
+    }
+    var numbers: some View {
+        let l = nums, n = nav.wide ? 6 : 3
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("Показники").t(15, .semibold); Text(Machine.chip).t(12, .regular, C.ink2) }.padding(.horizontal, 4)
+            VStack(spacing: 12) { ForEach(0..<(l.count / n), id: \.self) { r in
+                HStack(spacing: 12) { ForEach(0..<n, id: \.self) { c in num(l[r * n + c]) } }.fixedSize(horizontal: false, vertical: true)
+            } }.id(n)
+        }
+    }
+    func num(_ x: Num) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 7) { Image(systemName: x.icon).font(.system(size: 12, weight: .semibold)).foregroundColor(x.color).frame(width: 16); Text(x.name).t(12, .medium, C.ink2).lineLimit(1) }
+            Text(x.value).t(24, .bold).lineLimit(1).minimumScaleFactor(0.6)
+            Text(x.note).t(11, .regular, C.ink2).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            if let p = x.part { Bar(value: p, color: x.color).frame(height: 5) }
+        }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Plate())
+    }
+
     var state: some View {
         let safe = checks.isEmpty ? "перевіряю…" : checks.contains { $0.ok == false } ? "Перевір" : "Гаразд"
         let cool: String = e.cooling.load.map { $0 >= 7 ? "Почисти" : "пилу не видно" } ?? "збираю дані"
         let k = e.days[F.day(Date())]?.kwh ?? 0
-        let bat: String? = e.s.battery.map { b in "\(b.percent)% · " + (b.charging ? "заряджається" : b.plugged ? "від мережі" : "від батареї") }
-        return Card("Стан Mac") {
-            Row("Захист") { link(safe, 7, 0) }
-            if let b = bat { Row("Батарея") { link(b, 2, 1) } }
-            Row("Диск") { link("вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total))", 8, 0) }
-            Row("Охолодження") { link(cool, 2, 3) }
-            Row("Сьогодні") { link("\(F.energy(k)) · \(F.n(k * e.tariff, 2)) ₴", 6, 0) }
+        let bat: String? = e.s.battery.map { b in "\(b.percent)% · " + (b.plugged && b.percent >= 100 ? "заряджено" : b.charging ? "заряджається" : b.plugged ? "від мережі" : "від батареї") }
+        return Card("Стан Mac", "натисни, щоб побачити більше") {
+            line("checkmark.shield.fill", C.hex(0x248A3D), "Захист", safe, 7, 0)
+            if let b = bat { line("battery.100", C.hex(0x30A14E), "Батарея", b, 2, 1) }
+            line("internaldrive.fill", C.hex(0x5F6B7A), "Диск", "вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total))", 8, 0)
+            line("wind", C.hex(0x1E8E8E), "Охолодження", cool, 2, 3)
+            line("bolt.fill", C.hex(0xC98A00), "Сьогодні", "\(F.energy(k)) · \(F.n(k * e.tariff, 2)) ₴", 6, 0)
         }
     }
-    func link(_ s: String, _ a: Int, _ b: Int) -> some View {
-        Button(action: { nav.go(a, b) }) { HStack(spacing: 6) { Text(s).t(13, .regular, C.ink2); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundColor(C.ink2) }.contentShape(Rectangle()) }.buttonStyle(PlainButtonStyle())
+    func line(_ icon: String, _ c: Color, _ name: String, _ value: String, _ a: Int, _ b: Int) -> some View {
+        Button(action: { nav.go(a, b) }) {
+            HStack(spacing: 11) {
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundColor(.white).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(c))
+                Text(name).t(13, .semibold); Spacer(minLength: 8)
+                Text(value).t(13, .regular, C.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundColor(C.ink2)
+            }.padding(.vertical, 7).contentShape(Rectangle())
+        }.buttonStyle(PlainButtonStyle())
     }
 }
 
@@ -353,6 +420,23 @@ struct HelperPage: View {
 }
 
 // ── Датчики ──
+struct TempCard: View {
+    @EnvironmentObject var e: Engine
+    var height: CGFloat = 190
+    var body: some View {
+        Card("Температура", "за останні 10 хвилин") {
+            let v = e.history.flatMap { [$0.1, $0.2].compactMap { $0 } }
+            if v.isEmpty { Text("Немає даних.").t(13, .regular, C.ink2) } else {
+                let now = Date(), low = ((v.min()! - 3) / 10).rounded(.down) * 10, hi = ((v.max()! + 3) / 10).rounded(.up) * 10
+                let lo = hi - low > 60 && Int(hi - low) % 20 != 0 ? low - 10 : low
+                HStack(spacing: 18) { Dot(C.blue, "Процесор \(F.deg(e.s.cpuTemp))"); if e.s.gpuTemp != nil { Dot(C.purple, "Відеоядра \(F.deg(e.s.gpuTemp))") } }.padding(.bottom, 10)
+                Chart(lines: [(pts(now) { $0.1 }, C.blue), (pts(now) { $0.2 }, C.purple)], lo: lo, hi: hi, unit: "°", step: hi - lo > 60 ? 20 : 10, x: ["10 хв тому", "5 хв", "зараз"]).frame(height: height)
+            }
+        }
+    }
+    func pts(_ now: Date, _ f: ((Date, Double?, Double?)) -> Double?) -> [(Double, Double)] { e.history.compactMap { h in f(h).map { (max(0, 1 - now.timeIntervalSince(h.0) / 600), $0) } } }
+}
+
 struct SensorsPage: View {
     @EnvironmentObject var e: Engine
     var body: some View {
@@ -362,33 +446,29 @@ struct SensorsPage: View {
                  sub: t == nil ? "На цій моделі macOS не показує температуру програмам. Решта показників працює." : "Найвища зараз \(F.deg(t)).")
             // Чотири картки однакової будови: рядок чисел і смужка.
             Cols {
-                Card("Процесор", Machine.chip) { Stats([Stat("Температура", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu))]); meter(e.s.cpu / 100, C.blue) }
-                Card("Відеоядра") { Stats([Stat("Температура", F.deg(e.s.gpuTemp)), Stat("Навантаження", F.pct(e.s.gpu))]); meter((e.s.gpu ?? 0) / 100, C.purple) }
+                Card("Процесор", Machine.chip) { Stats([Stat("Температура", F.deg(e.s.cpuTemp)), Stat("Найвища за 10 хв", F.deg(e.history.compactMap { $0.1 }.max()))]); meter("Навантаження процесора", e.s.cpu / 100, C.blue) }
+                Card("Відеоядра") { Stats([Stat("Температура", F.deg(e.s.gpuTemp)), Stat("Найвища за 10 хв", F.deg(e.history.compactMap { $0.2 }.max()))]); meter("Навантаження відеоядер", (e.s.gpu ?? 0) / 100, C.purple) }
             }
             Cols {
                 Card("Система", fans) {
                     Stats([Stat("Споживання", (w.1 ? "" : "≈ ") + F.watt(w.0)), Stat("Пам'ять", "\(F.n(e.s.memUsed / 1073741824, 1)) / \(Int(e.s.memTotal / 1073741824)) ГБ"), Stat("Файл підкачки", F.bytes(e.s.swap))])
-                    meter(e.s.memUsed / e.s.memTotal, C.green)
+                    meter("Зайнято пам'яті", e.s.memUsed / e.s.memTotal, C.green)
                 }
                 Card("Мережа й диск", "вільно \(F.bytes(e.s.free))") {
                     Stats([Stat("Завантаження", F.speed(e.s.down)), Stat("Віддача", F.speed(e.s.up)), Stat("Читання", F.speed(e.s.diskR)), Stat("Запис", F.speed(e.s.diskW))])
-                    meter((e.s.total - e.s.free) / e.s.total, C.teal)
+                    meter("Диск заповнений", (e.s.total - e.s.free) / e.s.total, C.teal)
                 }
             }
-            Card("Температура", "за останні 10 хвилин") {
-                let v = e.history.flatMap { [$0.1, $0.2].compactMap { $0 } }
-                if v.isEmpty { Text("Немає даних.").t(13, .regular, C.ink2) } else {
-                    let now = Date(), low = ((v.min()! - 3) / 10).rounded(.down) * 10, hi = ((v.max()! + 3) / 10).rounded(.up) * 10
-                    let lo = hi - low > 60 && Int(hi - low) % 20 != 0 ? low - 10 : low
-                    HStack(spacing: 18) { Dot(C.blue, "Процесор \(F.deg(e.s.cpuTemp))"); if e.s.gpuTemp != nil { Dot(C.purple, "Відеоядра \(F.deg(e.s.gpuTemp))") } }.padding(.bottom, 10)
-                    Chart(lines: [(pts(now) { $0.1 }, C.blue), (pts(now) { $0.2 }, C.purple)], lo: lo, hi: hi, unit: "°", step: hi - lo > 60 ? 20 : 10, x: ["10 хв тому", "5 хв", "зараз"]).frame(height: 190)
-                }
-            }
+            TempCard()
         }
     }
-    func meter(_ v: Double, _ c: Color) -> some View { Bar(value: v, color: c).frame(height: 6).padding(.top, 12) }
+    func meter(_ name: String, _ v: Double, _ c: Color) -> some View {
+        VStack(spacing: 6) {
+            HStack { Text(name).t(12, .regular, C.ink2); Spacer(); Text(F.pct(v * 100)).t(12, .semibold, c) }
+            Bar(value: v, color: c).frame(height: 6)
+        }.padding(.top, 14)
+    }
     var fans: String { e.s.fans.isEmpty ? "обертів вентилятора не видно" : "вентилятор " + e.s.fans.map { $0 < 1 ? "стоїть" : "\(Int($0))" }.joined(separator: " і ") + (e.s.fans.contains { $0 >= 1 } ? " об/хв" : "") }
-    func pts(_ now: Date, _ f: ((Date, Double?, Double?)) -> Double?) -> [(Double, Double)] { e.history.compactMap { h in f(h).map { (max(0, 1 - now.timeIntervalSince(h.0) / 600), $0) } } }
 }
 
 struct BatteryPage: View {
