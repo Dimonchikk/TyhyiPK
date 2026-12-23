@@ -279,13 +279,28 @@ final class Nav: ObservableObject {
 
 struct UpdateButton: View {
     @ObservedObject var u = Updater.shared
+    var title: String {
+        switch u.state {
+        case .loading: return "Завантажую…"
+        case .installing: return "Встановлюю…"
+        case .checking: return "Перевіряю…"
+        default: break
+        }
+        if let v = u.version { return "Оновити до \(v)" }
+        if case .failed = u.state { return "Спробувати ще раз" }
+        return u.state == .latest ? "Найновіша версія ✓" : "Шукати оновлення"
+    }
+    var why: String? { if case .failed(let s) = u.state { return s }; return nil }
     var body: some View {
         let busy = u.state == .checking || u.state == .loading || u.state == .installing
-        Button(action: { if u.version != nil { u.install() } else { u.check(quiet: false) } }) {
-            Text(u.state == .loading ? "Завантажую…" : u.state == .installing ? "Встановлюю…" : u.version.map { "Оновити до \($0)" } ?? (u.state == .checking ? "Перевіряю…" : u.state == .latest ? "Найновіша версія ✓" : "Шукати оновлення"))
-                .font(.system(size: 12, weight: .semibold)).foregroundColor(.white).frame(maxWidth: .infinity).frame(height: 30)
-                .background(Capsule().fill(LinearGradient(gradient: Gradient(colors: u.version == nil ? [C.hex(0x0071E3), C.hex(0x0071E3)] : [C.hex(0x0071E3), C.hex(0x8E44EC)]), startPoint: .leading, endPoint: .trailing))).contentShape(Capsule())
-        }.buttonStyle(PlainButtonStyle()).disabled(busy)
+        let cols = u.version == nil ? [C.hex(0x0071E3), C.hex(0x0071E3)] : [C.hex(0x0071E3), C.hex(0x8E44EC)]
+        VStack(alignment: .leading, spacing: 8) {
+            if let w = why { Text(w).t(11, .regular, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8) }
+            Button(action: { if u.version != nil { u.install() } else { u.check(quiet: false) } }) {
+                Text(title).font(.system(size: 12, weight: .semibold)).foregroundColor(.white).frame(maxWidth: .infinity).frame(height: 30)
+                    .background(Capsule().fill(LinearGradient(gradient: Gradient(colors: cols), startPoint: .leading, endPoint: .trailing))).contentShape(Capsule())
+            }.buttonStyle(PlainButtonStyle()).disabled(busy)
+        }
     }
 }
 
@@ -547,6 +562,7 @@ enum Main {
     static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--icon"), i + 1 < CommandLine.arguments.count { makeIcon(CommandLine.arguments[i + 1]); return }
         if CommandLine.arguments.contains("--probe") { probe(); return }
+        if CommandLine.arguments.contains("--update-test") { Updater.test(); return }
         let a = NSApplication.shared
         a.delegate = Windows.me
         a.setActivationPolicy(.regular)

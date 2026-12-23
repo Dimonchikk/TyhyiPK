@@ -4,7 +4,7 @@ import AppKit
 import SwiftUI
 
 enum App {
-    static let version = "1.2"
+    static let version = "1.3"
     static let repo = "Dimonchikk/TyhyiPK"
     static let telegram = URL(string: "https://t.me/tyhyi_pk")!
     static let releases = URL(string: "https://github.com/Dimonchikk/TyhyiPK/releases")!

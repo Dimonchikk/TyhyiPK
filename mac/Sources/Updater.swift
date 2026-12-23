@@ -24,7 +24,7 @@ final class Updater: ObservableObject {
 
     func tick(_ e: Engine) {
         if Prefs.bool("UpdateCheck", true), Date().timeIntervalSince(last) > 3300, state != .loading, state != .installing { check(quiet: true) }
-        guard Prefs.bool("UpdateAuto", true), state == .found, let v = version, v != tried, canReplace else { return }
+        guard Prefs.bool("UpdateAuto", true), state == .found, asset != nil, let v = version, v != tried, canReplace else { return }
         // Одразу після запуску або коли Mac 3 хвилини ніхто не чіпає і гра не запущена.
         let any = CGEventType(rawValue: ~0)!
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
@@ -35,27 +35,81 @@ final class Updater: ObservableObject {
         if App.demo { return }
         last = Date()
         if !quiet { state = .checking }
-        var r = URLRequest(url: URL(string: "https://api.github.com/repos/\(App.repo)/releases?per_page=40")!, timeoutInterval: 20)
-        r.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        r.cachePolicy = .reloadIgnoringLocalCacheData
-        URLSession.shared.dataTask(with: r) { d, _, _ in
-            let list = d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]]
-            var best: (String, URL, String)?
-            for rel in list ?? [] {
-                guard let tag = rel["tag_name"] as? String, tag.hasPrefix("mac-"), (rel["draft"] as? Bool) != true else { continue }
-                let v = String(tag.dropFirst(4))
-                guard Updater.newer(v, best?.0 ?? App.version), let assets = rel["assets"] as? [[String: Any]] else { continue }
-                for a in assets where (a["name"] as? String) == "TyhyiPK-mac.zip" {
-                    if let u = (a["browser_download_url"] as? String).flatMap(URL.init), u.scheme == "https", u.host == "github.com",
-                       let g = a["digest"] as? String, g.hasPrefix("sha256:") { best = (v, u, String(g.dropFirst(7)).lowercased()) }
-                }
-            }
+        Updater.find(after: App.version) { hit, err in
             ui {
-                if let b = best { self.version = b.0; self.asset = (b.1, b.2); self.state = .found }
-                else if list == nil { if !quiet { self.state = .failed("Немає зв'язку з GitHub. Спробуй пізніше.") } else { self.last = Date().addingTimeInterval(-3240) } }
-                else { self.version = nil; self.state = quiet ? .idle : .latest }
+                if self.state == .loading || self.state == .installing { return }
+                if let h = hit { self.version = h.version; self.asset = h.digest.map { (h.url, $0) }; self.state = .found }
+                else if let e = err {
+                    self.last = Date().addingTimeInterval(-2400)        // сама спробує ще раз за чверть години
+                    if !quiet || self.state == .checking { self.state = .failed(e) }
+                } else { self.version = nil; self.state = quiet && self.state != .checking ? .idle : .latest }
             }
-        }.resume()
+        }
+    }
+
+    struct Hit { let version: String; let url: URL; let digest: String? }
+
+    private static func get(_ s: String, _ done: @escaping (Data?, Int, Error?) -> Void) {
+        var r = URLRequest(url: URL(string: s)!, timeoutInterval: 20)
+        r.setValue("TyhyiPK-mac/\(App.version)", forHTTPHeaderField: "User-Agent")
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: r) { d, resp, e in done(d, (resp as? HTTPURLResponse)?.statusCode ?? 0, e) }.resume()
+    }
+
+    /// Спершу питає API GitHub. Воно відповідає лише 60 разів на годину на одну адресу (через VPN вона спільна),
+    /// тож коли API відмовляє, номер версії береться зі звичайної стрічки релізів, яка такого обмеження не має.
+    static func find(after cur: String, _ done: @escaping (Hit?, String?) -> Void) {
+        get("https://api.github.com/repos/\(App.repo)/releases?per_page=40") { d, code, _ in
+            if code == 200, let d = d, let list = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] { done(pick(list, cur), nil); return }
+            feed(after: cur, api: code, done)
+        }
+    }
+
+    static func pick(_ list: [[String: Any]], _ cur: String) -> Hit? {
+        var best: Hit?
+        for rel in list {
+            guard let tag = rel["tag_name"] as? String, tag.hasPrefix("mac-"), (rel["draft"] as? Bool) != true else { continue }
+            let v = String(tag.dropFirst(4))
+            guard newer(v, best?.version ?? cur), let assets = rel["assets"] as? [[String: Any]] else { continue }
+            for a in assets where (a["name"] as? String) == "TyhyiPK-mac.zip" {
+                if let u = (a["browser_download_url"] as? String).flatMap(URL.init), u.scheme == "https", u.host == "github.com",
+                   let g = a["digest"] as? String, g.hasPrefix("sha256:") { best = Hit(version: v, url: u, digest: String(g.dropFirst(7)).lowercased()) }
+            }
+        }
+        return best
+    }
+
+    static func tags(_ atom: String) -> [String] {
+        guard let re = try? NSRegularExpression(pattern: "/releases/tag/mac-([0-9]+(?:\\.[0-9]+)*)\"") else { return [] }
+        return re.matches(in: atom, range: NSRange(atom.startIndex..., in: atom)).compactMap { Range($0.range(at: 1), in: atom).map { String(atom[$0]) } }
+    }
+
+    static func feed(after cur: String, api: Int, _ done: @escaping (Hit?, String?) -> Void) {
+        get("https://github.com/\(App.repo)/releases.atom") { d, code, e in
+            guard code == 200, let d = d else {
+                if e != nil { done(nil, "Немає зв'язку з GitHub. Перевір інтернет або VPN."); return }
+                done(nil, api == 403 || api == 429 ? "GitHub тимчасово обмежив запити з твоєї мережі. Спробуй за годину або вимкни VPN." : "GitHub не відповів (код \(api)). Спробуй пізніше."); return
+            }
+            var best = cur
+            for v in tags(String(decoding: d, as: UTF8.self)) where newer(v, best) { best = v }
+            guard best != cur else { done(nil, nil); return }
+            let base = "https://github.com/\(App.repo)/releases/download/mac-\(best)/TyhyiPK-mac.zip"
+            get(base + ".sha256") { d, code, _ in
+                let sum = code == 200 ? String(decoding: (d ?? Data()).prefix(64), as: UTF8.self).lowercased() : ""
+                let ok = sum.count == 64 && sum.allSatisfy { $0.isHexDigit }
+                done(Hit(version: best, url: URL(string: base)!, digest: ok ? sum : nil), nil)
+            }
+        }
+    }
+
+    /// Перевірка на сервері збирання: чи бачить версія 1.1 новіші, обома способами.
+    static func test() {
+        precondition(tags("<link href=\"https://github.com/a/b/releases/tag/mac-1.10\"/><link href=\"https://github.com/a/b/releases/tag/v5.9\"/>") == ["1.10"])
+        for (name, f) in [("api+feed", { find(after: "1.1", $0) }), ("feed", { feed(after: "1.1", api: 403, $0) })] as [(String, (@escaping (Hit?, String?) -> Void) -> Void)] {
+            let s = DispatchSemaphore(value: 0)
+            f { h, e in print("update \(name): \(h?.version ?? "-") digest \(h?.digest ?? "-") error \(e ?? "-")"); s.signal() }
+            _ = s.wait(timeout: .now() + 70)
+        }
     }
 
     /// Програму можна замінити, лише якщо вона лежить у звичайній папці, а не відкрита просто з «Завантажень» у режимі карантину.
@@ -66,7 +120,9 @@ final class Updater: ObservableObject {
     }
 
     func install() {
-        guard let a = asset, let v = version else { return }
+        guard let v = version else { return }
+        // Без контрольної суми сама не ставить: відкриває сторінку релізу.
+        guard let a = asset else { NSWorkspace.shared.open(URL(string: "https://github.com/\(App.repo)/releases/tag/mac-\(v)")!); return }
         guard canReplace else { state = .failed("Перенеси «Тихий ПК» у папку «Програми» й відкрий звідти — тоді оновлення стане саме."); return }
         state = .loading
         URLSession.shared.downloadTask(with: a.url) { f, _, _ in
