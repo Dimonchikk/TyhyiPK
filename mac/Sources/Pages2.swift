@@ -544,6 +544,7 @@ enum Shots {
             w.setFrame(NSRect(x: 0, y: 0, width: j.3, height: 1150), display: true)
             detail = j.3 == 960
             Theme.shared.set(j.0); Windows.nav.go(j.1, j.2)
+            Updater.shared.state = j.0 == .dark ? .failed("GitHub тимчасово обмежив запити з твоєї мережі. Спробуй за годину або вимкни VPN.") : .idle
             if j.1 == 1, j.0 == .dark, j.3 == 1400 { Stores.helper.ask("Чому гріється?", Engine.shared, Windows.nav) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                 if let v = w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
