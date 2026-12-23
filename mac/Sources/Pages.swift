@@ -205,8 +205,8 @@ final class Helper: ObservableObject {
         let topS = top.map { "Найбільше процесор вантажить \($0.name): \(Int($0.cpu))% одного ядра." } ?? ""
         let hot = e.s.hot
         if has("шум", "гуч", "гуде", "вентил", "кулер") {
-            if Machine.laptop && e.s.fans.isEmpty { return Msg(me: false, text: "Датчика вентилятора я тут не бачу. Якщо це MacBook Air на чипі M, вентилятора в ньому немає зовсім, і шуміти може лише щось поруч.\n\n\(topS)", acts: [go("Шумомір", 0, 2), go("Програми", 3, 0)]) }
-            return Msg(me: false, text: "Вентилятор зараз: \(e.s.fan.map { "\(Int($0)) об/хв" } ?? "невідомо"), процесор \(F.deg(e.s.cpuTemp)). \(topS)\n\nУвімкни «Тихий» режим або закрий важку програму.", acts: [quiet, go("Шумомір", 0, 2), go("Програми", 3, 0)])
+            if Machine.laptop && e.s.fans.isEmpty { return Msg(me: false, text: "Датчика вентилятора я тут не бачу. Якщо це MacBook Air на чипі M, вентилятора в ньому немає зовсім, і шуміти може лише щось поруч.\n\n\(topS)", acts: [go("Шумомір", Nav.calm, 1), go("Програми", 3, 0)]) }
+            return Msg(me: false, text: "Вентилятор зараз: \(e.s.fan.map { "\(Int($0)) об/хв" } ?? "невідомо"), процесор \(F.deg(e.s.cpuTemp)). \(topS)\n\nУвімкни «Тихий» режим або закрий важку програму.", acts: [quiet, go("Шумомір", Nav.calm, 1), go("Програми", 3, 0)])
         }
         if has("гріє", "грієт", "гаряч", "темпер", "перегр", "градус") {
             guard let h = hot else { return Msg(me: false, text: "Датчиків температури на цьому Mac я не бачу. \(topS)", acts: [quiet]) }

@@ -229,6 +229,7 @@ final class Noise: ObservableObject {
         guard step == nil, !App.demo else { return }
         if Stores.test.step != nil { error = "Спершу дочекайся кінця «Тесту режимів»."; return }
         guard Quiet.low, Quiet.ready else { error = Quiet.low ? "Спершу дозволь перемикати режими на «Зведенні»." : "На цьому Mac немає режиму малого споживання, порівнювати нічого."; return }
+        if Stores.silence.sounding { Stores.silence.stopSounds() }        // тихі звуки завадили б слухати
         start { ok in
             guard ok else { return }
             self.cancel = false; self.step = "Слухаю кімнату"; self.progress = 0

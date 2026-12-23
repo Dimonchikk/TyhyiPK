@@ -239,7 +239,7 @@ final class Engine: ObservableObject {
         autoReason = a?.1
         if held != nil, held != autoReason { held = nil }
         var m = userMode
-        if eco { m = .veryQuiet } else if ai { m = Quiet.high ? .power : .normal } else if let a = a, held == nil || overheated { m = a.0 }
+        if eco { m = .veryQuiet } else if Stores.silence.on, held == nil || overheated { m = .quiet } else if ai { m = Quiet.high ? .power : .normal } else if let a = a, held == nil || overheated { m = a.0 }
         want = m
         keepAwake()
         apply()
@@ -247,6 +247,7 @@ final class Engine: ObservableObject {
 
     private func automatic(_ game: String?) -> (Mode, String)? {
         if overheated { return (.quiet, "Mac перегрівся") }
+        if Stores.silence.on { return (.quiet, "тиха година") }
         if Prefs.bool("AutoGame", false), let g = game { return (games[g]?.quiet == true ? .quiet : autoMode("GameMode", .normal), "запущено гру \(g)") }
         if Prefs.bool("AutoAI", false), AIWatch.busy(procs) { return (Quiet.high ? .power : .normal, "працює ШІ-модель") }
         if Prefs.bool("AutoBattery", false), let b = s.battery, !b.plugged { return (autoMode("BatteryMode", .quiet), "Mac від батареї") }

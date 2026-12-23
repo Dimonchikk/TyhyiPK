@@ -45,7 +45,7 @@ jobs:
           sudo killall coreaudiod || true; sleep 4
           SwitchAudioSource -t output -s "BlackHole 2ch"; SwitchAudioSource -t input -s "BlackHole 2ch"
           python3 -c "import wave,math,struct;w=wave.open('t.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(48000);w.writeframes(b''.join(struct.pack('<h',int(3276.8*math.sin(2*math.pi*1000*i/48000))) for i in range(960000)))"
-          afplay t.wav & sleep 2; "mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --noise-test; kill %1 || true; rm -f t.wav
+          afplay t.wav & sleep 2; "mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --noise-test; kill %1 || true; sleep 1; "mac/build/Тихий ПК.app/Contents/MacOS/TyhyiPK" --calm-test || true; rm -f t.wav
       - name: Знімки вікон
         continue-on-error: true
         timeout-minutes: 3

@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-enum Stores { static let test = ModeTest(), helper = Helper(), speed = SpeedTest(), noise = Noise() }
+enum Stores { static let test = ModeTest(), helper = Helper(), speed = SpeedTest(), noise = Noise(), silence = Silence() }
 
 // ── Захист ──
 struct GuardPage: View {
@@ -261,17 +261,20 @@ final class Nav: ObservableObject {
     @Published var sec = 0
     @Published var sub = 0
     @Published var wide = false
+    @Published var search = false
+    static let calm = 10, order = [0, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9]      // порядок у меню
     func go(_ a: Int, _ b: Int) { sec = a; sub = min(b, max(0, Nav.subs(a).count - 1)) }
-    static let secs = [("Огляд", "house"), ("Помічник", "bubble.left"), ("Датчики", "thermometer"), ("Програми", "square.grid.2x2"), ("Ігри", "gamecontroller"), ("Автоматика", "wand.and.stars"), ("Енергія", "bolt"), ("Захист", "checkmark.shield"), ("Догляд", "trash"), ("Параметри", "gearshape")]
-    static let notes = ["Твій Mac з першого погляду.", "Спитай, що з Mac, відповім простими словами.", "Температури, батарея й диски.", "Що працює, що стартує разом із Mac і що пора видалити.", "Графіка під твій Mac і яка гра найбільше гріє.", "Налаштуй один раз, далі все саме.", "Скільки споживає Mac і скільки це коштує.", "Захист macOS, майнери й мережа.", "Очищення, перевірка диска, збої та інтернет.", "Запуск, оновлення, вигляд і дані."]
+    static let secs = [("Огляд", "house"), ("Помічник", "bubble.left"), ("Датчики", "thermometer"), ("Програми", "square.grid.2x2"), ("Ігри", "gamecontroller"), ("Автоматика", "wand.and.stars"), ("Енергія", "bolt"), ("Захист", "checkmark.shield"), ("Догляд", "trash"), ("Параметри", "gearshape"), ("Тиша", "ear")]
+    static let notes = ["Твій Mac з першого погляду.", "Спитай, що з Mac, відповім простими словами.", "Температури, батарея й диски.", "Що працює, що стартує разом із Mac і що пора видалити.", "Графіка під твій Mac і яка гра найбільше гріє.", "Налаштуй один раз, далі все саме.", "Скільки споживає Mac і скільки це коштує.", "Захист macOS, майнери й мережа.", "Очищення, перевірка диска, збої та інтернет.", "Запуск, оновлення, вигляд і дані.", "Менше шуму, більше спокою."]
     static func subs(_ i: Int) -> [String] {
         switch i {
-        case 0: return ["Зведення", "Тест режимів", "Шумомір", "Звіт"]
+        case 0: return ["Зведення", "Тест режимів", "Звіт"]
         case 2: return ["Показники", "Батарея", "Диски", "Охолодження"]
         case 3: return ["Запущені", "Автозапуск", "Видалення"]
         case 4: return ["Графіка", "Статистика"]
         case 7: return ["Захист macOS", "Майнери", "Мережа"]
         case 8: return ["Очищення", "Диск", "Збої", "Інтернет"]
+        case 10: return ["Оцінка", "Шумомір", "Звуки", "Тиха година"]
         default: return []
         }
     }
@@ -311,8 +314,10 @@ struct Root: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 9) { Logo(size: 28); Text("Тихий ПК").t(15, .bold) }.padding(.horizontal, 8).padding(.bottom, 14)
-                ForEach(0..<Nav.secs.count, id: \.self) { i in
+                HStack(spacing: 9) { Logo(size: 28); Text("Тихий ПК").t(15, .bold); Spacer()
+                    Button(action: { nav.search = true }) { Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundColor(C.blue).frame(width: 28, height: 28).background(Circle().fill(C.field)).contentShape(Circle()) }.buttonStyle(PlainButtonStyle()).accessibilityLabel(Text("Пошук"))
+                }.padding(.horizontal, 8).padding(.bottom, 14)
+                ForEach(Nav.order, id: \.self) { i in
                     Button(action: { nav.go(i, 0) }) {
                         HStack(spacing: 10) { Image(systemName: Nav.secs[i].1).font(.system(size: 13, weight: .medium)).frame(width: 20).foregroundColor(nav.sec == i ? .white : C.blue); Text(Nav.secs[i].0).t(13, .medium, nav.sec == i ? .white : nil); Spacer() }
                             .padding(.horizontal, 10).frame(height: 32).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(nav.sec == i ? C.hex(0x0071E3) : Color.clear)).contentShape(Rectangle())
@@ -339,6 +344,7 @@ struct Root: View {
             }.padding(.top, 14)
         }
         .background(Group { if th.look == .glass { ZStack { Blur(); C.bg; Ambient() } } else { C.bg } })
+        .overlay(Group { if nav.search { SearchPanel() } })
         .edgesIgnoringSafeArea(.top).frame(minWidth: 860, minHeight: 600)
     }
     var header: some View {
@@ -353,7 +359,6 @@ struct Root: View {
         switch (nav.sec, nav.sub) {
         case (0, 0): HomePage()
         case (0, 1): TestPage()
-        case (0, 2): NoisePage()
         case (0, _): ReportPage()
         case (2, 0): SensorsPage()
         case (2, 1): BatteryPage()
@@ -383,6 +388,10 @@ struct Root: View {
         case (8, 1): VolumePage()
         case (8, 2): CrashPage()
         case (8, _): SpeedPage()
+        case (10, 0): ScorePage()
+        case (10, 1): NoisePage()
+        case (10, 2): SoundsPage()
+        case (10, _): CalmPage()
         default: SettingsPage()
         }
     }
@@ -441,6 +450,7 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
         win.center(); if !App.demo { win.setFrameAutosaveName("main") }
         Windows.style()
         Engine.shared.start()
+        if !App.demo { Stores.silence.start() }
         if App.demo { Shots.run(win); return }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item?.button?.imagePosition = .imageLeft
@@ -493,11 +503,16 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
         m.addItem(.separator())
         add("Еко, коли немає світла", #selector(eco), e.eco); add("ШІ, для локальних моделей", #selector(ai), e.ai)
         m.addItem(.separator())
+        add(Stores.silence.till.map { "Тиха година, до \(F.ua($0, "HH:mm"))" } ?? "Тиха година", #selector(calm), Stores.silence.on); add("Тихі звуки", #selector(sounds), Stores.silence.sounding)
+        m.addItem(.separator())
         add("Відкрити вікно", #selector(open)); add(Updater.shared.version.map { "Оновити до \($0)" } ?? "Шукати оновлення", #selector(update)); add("Вийти", #selector(quit))
     }
     @objc func setMode(_ s: NSMenuItem) { if let r = s.representedObject as? String, let m = Mode(rawValue: r) { Engine.shared.pick(m); if Engine.shared.needAuth { show() } } }
     @objc func eco() { Engine.shared.toggleEco(); if Engine.shared.needAuth { show() } }
     @objc func ai() { Engine.shared.toggleAI() }
+    @objc func calm() { Stores.silence.toggleCalm() }
+    @objc func sounds() { if Stores.silence.sounding { Stores.silence.stopSounds() } else { Stores.silence.playLast() } }
+    @objc func find() { show(); Windows.nav.search.toggle() }
     @objc func open() { show() }
     @objc func update() { if Updater.shared.version != nil { Updater.shared.install() } else { Updater.shared.check(quiet: false); Windows.nav.go(9, 0); show() } }
     @objc func quit() { NSApp.terminate(nil) }
@@ -507,6 +522,8 @@ final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
         func sub(_ t: String, _ items: [(String, Selector, String)]) { let i = NSMenuItem(), m = NSMenu(title: t); for x in items { m.addItem(NSMenuItem(title: x.0, action: x.1, keyEquivalent: x.2)) }; i.submenu = m; bar.addItem(i) }
         sub("Тихий ПК", [("Сховати", #selector(NSApplication.hide(_:)), "h"), ("Вийти", #selector(NSApplication.terminate(_:)), "q")])
         sub("Редагування", [("Вирізати", #selector(NSText.cut(_:)), "x"), ("Скопіювати", #selector(NSText.copy(_:)), "c"), ("Вставити", #selector(NSText.paste(_:)), "v"), ("Вибрати все", #selector(NSText.selectAll(_:)), "a")])
+        let f = NSMenuItem(), fm = NSMenu(title: "Перехід"), fi = NSMenuItem(title: "Пошук по програмі", action: #selector(find), keyEquivalent: "k")
+        fi.target = self; fm.addItem(fi); f.submenu = fm; bar.addItem(f)
         sub("Вікно", [("Закрити", #selector(NSWindow.performClose(_:)), "w"), ("Згорнути", #selector(NSWindow.performMiniaturize(_:)), "m"), ("На весь екран", #selector(NSWindow.toggleFullScreen(_:)), "f")])
         NSApp.mainMenu = bar
     }
@@ -524,7 +541,7 @@ enum Shots {
         var jobs: [(Look, Int, Int, CGFloat)] = []
         for s in 0..<Nav.secs.count { for u in 0..<max(1, Nav.subs(s).count) { jobs.append((.light, s, u, 960)) } }
         for l in [Look.dark, .glass] { for s in [0, 1, 2, 8] { jobs.append((l, s, 0, 960)) } }
-        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400)); jobs.append((.glass, 2, 1, 1400)); jobs.append((.dark, 2, 1, 960)); jobs.append((.light, 0, 2, 1400)); jobs.append((.dark, 0, 2, 1400)); jobs.append((.glass, 0, 2, 960))
+        for s in [0, 1, 2] { jobs.append((.light, s, 0, 1400)) }; jobs.append((.light, 3, 2, 1400)); jobs.append((.dark, 1, 0, 1400)); jobs.append((.light, 2, 1, 1400)); jobs.append((.glass, 2, 1, 1400)); jobs.append((.dark, 2, 1, 960)); jobs.append((.light, 10, 2, 1400)); jobs.append((.dark, 10, 0, 1400)); jobs.append((.dark, 10, 1, 960)); jobs.append((.glass, 10, 2, 960)); jobs.append((.glass, 10, 3, 960))
         func save(_ v: NSView, _ name: String, wait: Bool) {
             let x = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
             x.appearance = NSAppearance(named: .aqua); x.contentView = v; x.orderFrontRegardless()
@@ -545,7 +562,8 @@ enum Shots {
             w.setFrame(NSRect(x: 0, y: 0, width: j.3, height: 1150), display: true)
             detail = j.3 == 960
             Theme.shared.set(j.0); Windows.nav.go(j.1, j.2)
-            if j.1 == 0 && j.2 == 2 { ui { Stores.noise.demo() } }
+            if j.1 == Nav.calm { Stores.silence.demo(j.2); if j.2 == 1 { ui { Stores.noise.demo() } } }
+            Windows.nav.search = j.0 == .dark && j.1 == Nav.calm && j.2 == 0
             if j.0 == .glass, j.1 == 2, j.2 == 1 { Engine.shared.bat = Array(Engine.shared.bat.suffix(1)) }       // перший день: ще без історії
             Updater.shared.state = j.0 == .dark ? .failed("GitHub тимчасово обмежив запити з твоєї мережі. Спробуй за годину або вимкни VPN.") : .idle
             if j.1 == 1, j.0 == .dark, j.3 == 1400 { Stores.helper.ask("Чому гріється?", Engine.shared, Windows.nav) }
@@ -567,6 +585,7 @@ enum Main {
         if let i = CommandLine.arguments.firstIndex(of: "--icon"), i + 1 < CommandLine.arguments.count { makeIcon(CommandLine.arguments[i + 1]); return }
         if CommandLine.arguments.contains("--probe") { probe(); return }
         if CommandLine.arguments.contains("--noise-test") { Mic.test(); return }
+        if CommandLine.arguments.contains("--calm-test") { let p = CalmPlayer(); p.synth.target[1] = 0.7; print("rain started \(p.play())"); Thread.sleep(forTimeInterval: 2); Mic.test(); return }
         if CommandLine.arguments.contains("--update-test") { Updater.test(); return }
         let a = NSApplication.shared
         a.delegate = Windows.me
@@ -585,7 +604,7 @@ enum Main {
     }
     /// Перевірка справжнього збору даних у терміналі.
     static func probe() {
-        Wear.test(); Ear.test()
+        Wear.test(); Ear.test(); CalmSynth.test(); SilenceScore.test(); Search.test()
         let s = Sampler(); _ = s.sample(); Thread.sleep(forTimeInterval: 1); let x = s.sample()
         Quiet.detect()
         print("model \(Machine.model) chip \(Machine.chip) \(Machine.os) laptop \(Machine.laptop)")

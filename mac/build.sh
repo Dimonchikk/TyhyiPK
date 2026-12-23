@@ -7,7 +7,7 @@ rm -rf build && mkdir -p build/icon.iconset
 SDK=$(xcrun --show-sdk-path)
 for A in x86_64 arm64; do
   xcrun swiftc -swift-version 5 -O -whole-module-optimization -parse-as-library -target "$A-apple-macos11.0" -sdk "$SDK" \
-    -framework AppKit -framework SwiftUI -framework IOKit -framework UserNotifications -framework CryptoKit -framework AVFoundation -framework CoreMedia Sources/*.swift -o "build/bin-$A"
+    -framework AppKit -framework SwiftUI -framework IOKit -framework UserNotifications -framework CryptoKit -framework AVFoundation -framework Carbon -framework CoreMedia Sources/*.swift -o "build/bin-$A"
 done
 B="build/Тихий ПК.app"
 mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources"
