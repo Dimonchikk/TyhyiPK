@@ -58,6 +58,14 @@ final class SMC {
     }
     private func code(_ s: String) -> UInt32 { s.utf8.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) } }
 
+    /// Двобайтове число батареї: на Apple Silicon молодший байт перший, на Intel — старший. Неправдоподібне значення пробуємо навпаки.
+    func word(_ key: String, _ range: ClosedRange<Int>) -> Int? {
+        guard read(key) != nil, let b = last[key], b.count == 2 else { return nil }
+        let le = Int(b[0]) | Int(b[1]) << 8, be = Int(b[0]) << 8 | Int(b[1])
+        return (Machine.apple ? [le, be] : [be, le]).first { range.contains($0) }
+    }
+    private var last: [String: [UInt8]] = [:]
+
     func read(_ key: String) -> Double? {
         guard ok, key.utf8.count == 4 else { return nil }
         if infos[key] == nil {
@@ -71,6 +79,7 @@ final class SMC {
         put(&q, code(key), 0); put(&q, info.size, 28); q[42] = 5
         guard let a = call(q) else { return nil }
         let b = Array(a[48..<(48 + Int(info.size))])
+        if key.hasPrefix("B0") { last[key] = b }
         let word: UInt16 = b.count >= 2 ? (UInt16(b[0]) << 8) | UInt16(b[1]) : 0
         if info.type == code("flt "), b.count == 4 { return Double(Float(bitPattern: get(b, 0))) }
         if info.type == code("ui8 ") { return Double(b[0]) }
@@ -107,13 +116,17 @@ final class HIDTemps {
         #endif
     }
 
+    private(set) var battery: Double?
+
     func read() -> (cpu: Double?, gpu: Double?) {
+        battery = nil
         var cpu: [Double] = [], gpu: [Double] = [], die: [Double] = []
         for (name, s) in services {
             guard let e = HIDEvent(s, 15, 0, 0)?.takeRetainedValue() else { continue }
             let t = HIDFloat(e, 15 << 16)
             guard t > 5, t < 125 else { continue }
-            if name.hasPrefix("GPU") { gpu.append(t) }
+            if name.lowercased().contains("battery") { battery = max(battery ?? 0, t) }
+            else if name.hasPrefix("GPU") { gpu.append(t) }
             else if name.hasPrefix("pACC") || name.hasPrefix("eACC") { cpu.append(t) }
             else if name.contains("tdie") { die.append(t) }
         }
@@ -241,6 +254,17 @@ final class Sampler {
         }
     }
 
+    /// Для перевірки: які поля про батарею віддає ця macOS (без серійних номерів).
+    static func dump() {
+        let e = IOServiceGetMatchingService(0, IOServiceMatching("AppleSmartBattery"))
+        var un: Unmanaged<CFMutableDictionary>?
+        if e != 0, IORegistryEntryCreateCFProperties(e, &un, kCFAllocatorDefault, 0) == kIOReturnSuccess, let d = un?.takeRetainedValue() as? [String: Any] {
+            print("battery keys \(d.keys.sorted())"); print("battery inner \((d["BatteryData"] as? [String: Any])?.keys.sorted() ?? [])")
+        }
+        let s = SMC(), h = HIDTemps(); _ = h.read()
+        print("battery smc \(s.word("B0DC", 1000...20000) ?? -1) \(s.word("B0FC", 500...20000) ?? -1) temp \(h.battery ?? s.read("TB0T") ?? -1)")
+    }
+
     private func battery() -> BatteryInfo? {
         let e = IOServiceGetMatchingService(0, IOServiceMatching("AppleSmartBattery"))
         guard e != 0 else { return nil }
@@ -248,24 +272,55 @@ final class Sampler {
         var un: Unmanaged<CFMutableDictionary>?
         guard IORegistryEntryCreateCFProperties(e, &un, kCFAllocatorDefault, 0) == kIOReturnSuccess,
               let d = un?.takeRetainedValue() as? [String: Any], (d["BatteryInstalled"] as? Bool) ?? true else { return nil }
-        func i(_ k: String) -> Int? { (d[k] as? NSNumber)?.intValue }
+        // У macOS 27 частини полів угорі вже немає: дивимось і вкладений розділ BatteryData, а далі питаємо контролер живлення (SMC).
+        let inner = d["BatteryData"] as? [String: Any] ?? [:]
+        func i(_ k: String) -> Int? { ((d[k] ?? inner[k]) as? NSNumber)?.intValue }
+        func pos(_ v: Int?) -> Int? { v.flatMap { $0 > 0 ? $0 : nil } }
         var b = BatteryInfo()
         // Apple Silicon: Current/MaxCapacity — відсотки; Intel: мА·год. Частка однакова.
         let cur = i("CurrentCapacity") ?? 0, mx = max(1, i("MaxCapacity") ?? 100)
         b.percent = min(100, Int((Double(cur) * 100 / Double(mx)).rounded()))
-        b.cycles = i("CycleCount") ?? 0
-        b.designMah = i("DesignCapacity") ?? 0
-        b.fullMah = i("NominalChargeCapacity") ?? i("AppleRawMaxCapacity") ?? (mx > 100 ? mx : 0)
-        if b.designMah > 0, b.fullMah > 0 { b.health = min(100, 100 * Double(b.fullMah) / Double(b.designMah)) }
+        b.cycles = i("CycleCount") ?? smc.word("B0CT", 0...5000) ?? 0
+        b.designMah = pos(i("DesignCapacity")) ?? smc.word("B0DC", 1000...20000) ?? 0
+        b.fullMah = pos(i("NominalChargeCapacity")) ?? pos(i("AppleRawMaxCapacity")) ?? (mx > 100 ? mx : smc.word("B0FC", 500...20000) ?? 0)
+        // Максимальна ємність — та сама, що в «Системних налаштуваннях»; якщо macOS її не каже — рахуємо самі.
+        if let h = SystemHealth.value { b.health = h }
+        else if b.designMah > 0, b.fullMah > 0 { b.health = min(100, 100 * Double(b.fullMah) / Double(b.designMah)) }
         b.charging = (d["IsCharging"] as? Bool) ?? false
         b.plugged = (d["ExternalConnected"] as? Bool) ?? false
-        if let t = i("Temperature"), t > 0 { b.temp = Double(t) / 100 }
+        if let t = i("Temperature"), t > 0, t < 10000 { b.temp = Double(t) / 100 }
+        else { b.temp = hid.battery ?? firstTemp(["TB0T", "TB1T", "TB2T"]) }
         if let v = i("Voltage"), let a = (d["InstantAmperage"] ?? d["Amperage"]) as? NSNumber {
             let amp = Double(a.int64Value)
             if !b.plugged, amp < 0, amp > -30000 { b.watts = Double(v) * -amp / 1e6 }
         }
         if let m = i("TimeRemaining"), m > 0, m < 6000 { b.minutes = m }
         return b
+    }
+}
+
+/// Максимальна ємність батареї за даними самої macOS. Читається рідко й у фоні: запит триває секунду-дві.
+enum SystemHealth {
+    private static let lock = NSLock()
+    private static var v: Double?, at: Date?
+    static var value: Double? {
+        lock.lock(); defer { lock.unlock() }
+        if at == nil || Date().timeIntervalSince(at!) > 6 * 3600 { at = Date(); bg { let x = read(); lock.lock(); if x != nil { v = x }; lock.unlock() } }
+        return v
+    }
+    static func read() -> Double? {
+        let o = run("/usr/sbin/system_profiler", ["SPPowerDataType", "-json"], timeout: 40).out
+        guard let j = try? JSONSerialization.jsonObject(with: Data(o.utf8)) else { return nil }
+        return find(j)
+    }
+    static func find(_ x: Any) -> Double? {
+        if let a = x as? [Any] { return a.lazy.compactMap(find).first }
+        guard let d = x as? [String: Any] else { return nil }
+        if let s = d["sppower_battery_health_maximum_capacity"] {
+            let n = Double("\(s)".filter { $0.isNumber })
+            if let n = n, n > 0, n <= 100 { return n }
+        }
+        return d.values.lazy.compactMap(find).first
     }
 }
 

@@ -521,6 +521,8 @@ enum Main {
         print("cpu \(x.cpu) gpu \(x.gpu ?? -1) cpuT \(x.cpuTemp ?? -1) gpuT \(x.gpuTemp ?? -1) fans \(x.fans) W \(x.watts ?? -1)")
         print("mem \(F.ram(x.memUsed))/\(F.ram(x.memTotal)) swap \(F.bytes(x.swap)) net \(x.down)/\(x.up) disk \(x.diskR)/\(x.diskW) free \(F.bytes(x.free))/\(F.bytes(x.total))")
         print("battery \(String(describing: x.battery))")
+        print("battery system \(String(describing: SystemHealth.read()))"); Sampler.dump()
+        precondition(SystemHealth.find(["SPPowerDataType": [["a": 1], ["sppower_battery_health_info": ["sppower_battery_cycle_count": 225, "sppower_battery_health_maximum_capacity": "91%"]]]]) == 91, "ємність")
         print("low \(Quiet.low) high \(Quiet.high) key \(Quiet.key) ready \(Quiet.ready) current \(Quiet.current())")
         let p = Proc.list(); print("procs \(p.count) top \(AppRow.group(p).sorted { $0.cpu > $1.cpu }.prefix(4).map { "\($0.name) \($0.cpu)" })")
         for c in Guard.checks() { print("guard \(c.title): \(c.value) \(String(describing: c.ok))") }

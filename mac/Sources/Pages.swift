@@ -315,13 +315,13 @@ struct BatteryPage: View {
             if let b = e.s.battery {
                 let h = b.health ?? 100
                 Hero(icon: "battery.100", color: h >= 80 ? C.hex(0x248A3D) : C.hex(0xD9730D), title: b.health == nil ? "Батарея працює" : h >= 90 ? "Батарея в гарному стані" : h >= 80 ? "Батарея трохи зношена" : "Батарею варто замінити",
-                     sub: b.health.map { "Зараз вона тримає \(Int($0.rounded()))% від заводської ємності." } ?? "Заводської ємності macOS не показує.")
+                     sub: b.health.map { "Зараз вона тримає \(Int($0.rounded()))% від заводської ємності." } ?? "Максимальної ємності macOS поки не показує.")
                 Cols {
                     Card("Зараз") {
                         Stats([Stat("Заряд", "\(b.percent)%"), Stat(b.charging ? "До повного" : "Вистачить", b.minutes.map { F.time(Double($0) * 60) } ?? (b.plugged ? "від мережі" : "рахую")), Stat("Споживання", b.plugged ? "—" : F.watt(b.watts))])
                         Bar(value: Double(b.percent) / 100, color: b.percent <= 20 ? C.red : C.green).frame(height: 8).padding(.top, 14)
                     }
-                    Card("Здоров'я") { Stats([Stat("Макс. ємність", F.pct(b.health)), Stat("Цикли", "\(b.cycles)"), Stat("Температура", F.deg(b.temp))]); Text(verbatim: "\(b.fullMah) з \(b.designMah) мА·год").t(12, .regular, C.ink2).padding(.top, 10) }
+                    Card("Здоров'я") { Stats([Stat("Макс. ємність", F.pct(b.health)), Stat("Цикли", "\(b.cycles)"), Stat("Температура", F.deg(b.temp))]); if b.fullMah > 0 && b.designMah > 0 { Text(verbatim: "\(b.fullMah) з \(b.designMah) мА·год").t(12, .regular, C.ink2).padding(.top, 10) } }
                 }
                 Card("Як зношується батарея", "максимальна ємність з часом") {
                     if let f = e.bat.first.flatMap({ F.date($0.day) }), let l = e.bat.last.flatMap({ F.date($0.day) }), l.timeIntervalSince(f) >= 14 * 86400 {
