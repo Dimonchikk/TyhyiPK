@@ -243,7 +243,7 @@ namespace TyhyiPK
 
         static bool HasChart(Control c)
         {
-            if (c is TempChart || c is BarChart) return true;
+            if (c is TempChart || c is BarChart || c is NoiseChart || c is NoiseLive) return true;
             foreach (Control k in c.Controls) if (HasChart(k)) return true;
             return false;
         }

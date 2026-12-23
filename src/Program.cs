@@ -24,6 +24,12 @@ namespace TyhyiPK
         {
             bool tray = args.Any(a => a.Equals("/tray", StringComparison.OrdinalIgnoreCase));
             bool restart = args.Any(a => a.Equals("/restart", StringComparison.OrdinalIgnoreCase));
+            int nt = Array.FindIndex(args, a => a.Equals("/noisetest", StringComparison.OrdinalIgnoreCase));
+            if (nt >= 0 && nt + 1 < args.Length)      // перевірка шумоміра на сервері збирання
+            {
+                System.IO.File.WriteAllText(args[nt + 1], MicStream.SelfTest(6));
+                return;
+            }
             bool noAdmin = args.Any(a => a.Equals("/noadmin", StringComparison.OrdinalIgnoreCase));
             bool dark = args.Any(a => a.Equals("/dark", StringComparison.OrdinalIgnoreCase));
             bool glass = args.Any(a => a.Equals("/glass", StringComparison.OrdinalIgnoreCase));

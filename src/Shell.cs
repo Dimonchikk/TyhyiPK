@@ -114,6 +114,13 @@ namespace TyhyiPK
                         g.DrawLines(pen, new[] { P(x, y, s, 0.62f, 0.04f), P(x, y, s, 0.16f, 0.04f), P(x, y, s, 0.16f, 0.96f), P(x, y, s, 0.84f, 0.96f), P(x, y, s, 0.84f, 0.26f), P(x, y, s, 0.62f, 0.04f), P(x, y, s, 0.62f, 0.26f), P(x, y, s, 0.84f, 0.26f) });
                         foreach (float f in new[] { 0.48f, 0.64f, 0.8f }) g.DrawLine(pen, P(x, y, s, 0.3f, f), P(x, y, s, 0.7f, f));
                         break;
+                    case "ear":
+                        g.DrawBezier(pen, P(x, y, s, 0.18f, 0.4f), P(x, y, s, 0.18f, -0.08f), P(x, y, s, 0.86f, -0.08f), P(x, y, s, 0.82f, 0.42f));
+                        g.DrawBezier(pen, P(x, y, s, 0.82f, 0.42f), P(x, y, s, 0.8f, 0.62f), P(x, y, s, 0.62f, 0.62f), P(x, y, s, 0.6f, 0.8f));
+                        g.DrawBezier(pen, P(x, y, s, 0.6f, 0.8f), P(x, y, s, 0.56f, 1.02f), P(x, y, s, 0.3f, 1.0f), P(x, y, s, 0.26f, 0.82f));
+                        g.DrawBezier(pen, P(x, y, s, 0.36f, 0.42f), P(x, y, s, 0.36f, 0.16f), P(x, y, s, 0.66f, 0.16f), P(x, y, s, 0.64f, 0.42f));
+                        g.DrawBezier(pen, P(x, y, s, 0.64f, 0.42f), P(x, y, s, 0.6f, 0.56f), P(x, y, s, 0.46f, 0.5f), P(x, y, s, 0.42f, 0.66f));
+                        break;
                     case "gauge":
                         g.DrawArc(pen, x + s * 0.06f, y + s * 0.14f, s * 0.88f, s * 0.88f, 160, 220);
                         g.DrawLine(pen, P(x, y, s, 0.5f, 0.58f), P(x, y, s, 0.72f, 0.34f));

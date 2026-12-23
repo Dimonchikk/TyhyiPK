@@ -346,6 +346,7 @@ namespace TyhyiPK
             BuildAgent();
             BuildGameTune();
             BuildUninstall();
+            BuildNoise();
             SetupNavSubs();
 
             // ── Значок біля годинника ──
@@ -474,7 +475,7 @@ namespace TyhyiPK
             autoTimer.Interval = 5000;
             autoTimer.Tick += (s, e) => EvaluateAuto();
             FormClosing += OnClosing;
-            VisibleChanged += (s, e) => uiVisible = Visible;
+            VisibleChanged += (s, e) => { uiVisible = Visible; if (!Visible) StopMic(); };
             Shown += (s, e) => Activate();
             themeHandler = (s, e) => { try { BeginInvoke(new MethodInvoker(CheckTheme)); } catch { } };
             SystemEvents.UserPreferenceChanged += themeHandler;

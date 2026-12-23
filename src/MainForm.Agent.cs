@@ -202,7 +202,7 @@ namespace TyhyiPK
             sb.Append(".");
             if (top != null && top.Cpu >= 15) sb.Append("\nНайбільше вантажить: " + top.Name + " (" + Math.Round(top.Cpu) + "%).");
             sb.Append("\n\nЩо допоможе:\n• режим «Тихий» — процесор без турбо-бусту, гріється й шумить менше, а швидкість майже та сама;\n• закрити програму, яка вантажить без потреби;\n• якщо шумить навіть у простої — почистити від пилу.");
-            return Msg(sb.ToString(), SetModes("Увімкнути «Тихий»", "quiet"), SetModes("«Дуже тихий»", "silent"), Go("Що вантажить", SecApps, 0));
+            return Msg(sb.ToString(), SetModes("Увімкнути «Тихий»", "quiet"), SetModes("«Дуже тихий»", "silent"), Go("Послухати ПК", 0, SubNoise), Go("Що вантажить", SecApps, 0));
         }
 
         ChatMsg Heat()

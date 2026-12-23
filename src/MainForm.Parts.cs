@@ -138,6 +138,7 @@ namespace TyhyiPK
                 foreach (var v in group)
                     if (v != show) HostOf(v).Visible = false;
             curPage = show;
+            if (show != noiseView && mic != null) StopMic();
             EnsureLaid(show);
             HostOf(show).Visible = true;
             nav.Selected = i;
@@ -265,6 +266,7 @@ namespace TyhyiPK
                 return;
             }
             stop = true;
+            NoiseExit();
             Lhm.ResetGpuFans();
             Energy.Save();
             GameStats.Save();
@@ -276,6 +278,7 @@ namespace TyhyiPK
         {
             exiting = true;
             stop = true;
+            NoiseExit();
             Lhm.ResetGpuFans();
             Energy.Save();
             GameStats.Save();

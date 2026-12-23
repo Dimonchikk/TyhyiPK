@@ -168,11 +168,12 @@ namespace TyhyiPK
             gamesView = View(gamesSec);
             pageGfx = View(gfxSec);
             uninstView = View(uninstSec);
+            noiseView = View(noiseSec);
 
             // Розділ → підрозділи (як у боковому меню): назви, сторінки й підписи під заголовком.
             nav.Subs = new[]
             {
-                new[] { "Зведення", "Тест режимів", "Звіт про ПК" },
+                new[] { "Зведення", "Тест режимів", "Шумомір", "Звіт про ПК" },
                 null,
                 sensNames.ToArray(),
                 new[] { "Запущені", "Автозапуск", "Видалення" },
@@ -185,7 +186,7 @@ namespace TyhyiPK
             };
             views = new[]
             {
-                new[] { pageModes, testView, svcPages[7] },
+                new[] { pageModes, testView, noiseView, svcPages[7] },
                 new[] { pageAgent },
                 sensViews.ToArray(),
                 new[] { pageProcs, autorunView, uninstView },
@@ -201,7 +202,7 @@ namespace TyhyiPK
             sensSubs.AddRange(new[] { "Стан SSD і жорстких дисків.", "Чи не час почистити ПК від пилу." });
             viewSubs = new[]
             {
-                new[] { "Твій комп'ютер з першого погляду.", "Що дає «Тихий» режим саме на твоєму ПК.", "Одна картинка про ПК, щоб попросити допомоги." },
+                new[] { "Твій комп'ютер з першого погляду.", "Що дає «Тихий» режим саме на твоєму ПК.", "Наскільки гучно працює ПК.", "Одна картинка про ПК, щоб попросити допомоги." },
                 null,
                 sensSubs.ToArray(),
                 new[] { "Що працює зараз.", "Що стартує разом з Windows.", "Прибирає програму разом із залишками." },
@@ -221,6 +222,8 @@ namespace TyhyiPK
             heroDisks = AddHero(views[SecSens][sensDisks], "Перевіряю диски…", "", "disk");
             heroDust = AddHero(views[SecSens][sensDust], "Збираю дані про охолодження.", "", "thermo");
             heroTest = AddHero(testView, "Тест ще не проводився.", "Дізнайся, наскільки «Тихий» режим холодніший на твоєму ПК.", "gauge");
+            heroNoise = AddHero(noiseView, "", "", "ear");
+            ShowNoiseIdle();
             heroProcs = AddHero(pageProcs, "Програми, що працюють зараз.", "", "apps");
             heroAutorun = AddHero(autorunView, "Автозапуск.", "Читаю список…", "apps");
             heroUninst = AddHero(uninstView, "Читаю список програм…", "", "apps");
