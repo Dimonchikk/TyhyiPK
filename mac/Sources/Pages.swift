@@ -34,33 +34,60 @@ struct HomePage: View {
         return r
     }
     var body: some View {
-        let w = e.watts(e.s)
         VStack(spacing: 16) {
-            if issues.isEmpty { Hero(icon: "checkmark", color: C.hex(0x248A3D), title: "Усе гаразд", sub: "Температури спокійні. Зараз Mac бере \(w.1 ? "" : "≈ ")\(F.watt(w.0)).") }
-            else { Hero(icon: "exclamationmark", color: C.hex(0xD9730D), title: "Потрібна увага", sub: issues.joined(separator: "; ").prefix(1).uppercased() + issues.joined(separator: "; ").dropFirst() + ".") }
+            hero
             AuthCard()
-            Cols {
-                Card("Режим", e.autoReason.map { "автоматика: \($0)" }) {
-                    Pick(items: Mode.allCases.filter { $0 != .power || Quiet.high }.map { ($0, $0.title) }, sel: e.eco || e.ai ? nil : e.mode, color: { $0 == .normal ? C.hex(0x6E6E73) : $0 == .power ? C.hex(0xC93400) : $0 == .quiet ? C.hex(0x248A3D) : C.hex(0x0071E3) }) { e.pick($0) }
-                    Text(e.eco ? "«Еко»: найменше споживання, датчики читаються рідше. Для днів без світла." : e.ai ? "«ШІ»: повна потужність, Mac не засинає, поки працює модель." : e.mode.note)
-                        .t(13, .regular, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-                    Line()
-                    HStack(spacing: 8) { Btn(e.eco ? "Вимкнути «Еко»" : "Еко", main: e.eco) { e.toggleEco() }; Btn(e.ai ? "Вимкнути «ШІ»" : "ШІ", main: e.ai) { e.toggleAI() }; Spacer() }
-                }
-                Card("Показники", Machine.chip) {
-                    Stats([Stat("Процесор", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu)), Stat("Відеоядра", F.pct(e.s.gpu))])
-                    Line()
-                    Stats([Stat("Споживання", F.watt(w.0)), Stat("Пам'ять", F.ram(e.s.memUsed)), Stat("Вентилятор", e.s.fan.map { $0 < 1 ? "стоїть" : "\(Int($0)) об/хв" } ?? "немає")])
-                }
-            }
-            Card("Стан Mac") {
-                Row("Захист") { link(checks.isEmpty ? "перевіряю…" : checks.contains { $0.ok == false } ? "Перевір" : "Гаразд", 7, 0) }
-                if let b = e.s.battery { Row("Батарея") { link("\(b.percent)% · \(b.charging ? "заряджається" : b.plugged ? "від мережі" : "від батареї")", 2, 1) } }
-                Row("Диск") { link("вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total))", 8, 0) }
-                Row("Охолодження") { link(e.cooling.load.map { $0 >= 7 ? "Почисти" : "пилу не видно" } ?? "збираю дані", 2, 3) }
-                Row("Сьогодні") { let k = e.days[F.day(Date())]?.kwh ?? 0; link("\(F.n(k, 2)) кВт·год · \(F.n(k * e.tariff, 2)) ₴", 6, 0) }
-            }
+            Cols { modes; numbers }
+            state
         }.onAppear { if checks.isEmpty { bg { let c = Guard.checks(), d = Disks.list(); ui { checks = c; disks = d } } } }
+    }
+    var hero: Hero {
+        let w = e.watts(e.s), l = issues
+        if l.isEmpty { return Hero(icon: "checkmark", color: C.hex(0x248A3D), title: "Усе гаразд", sub: "Температури спокійні. Зараз Mac бере \(w.1 ? "" : "≈ ")\(F.watt(w.0)).") }
+        let t = l.joined(separator: "; ")
+        return Hero(icon: "exclamationmark", color: C.hex(0xD9730D), title: "Потрібна увага", sub: String(t.prefix(1)).uppercased() + String(t.dropFirst()) + ".")
+    }
+    static func tint(_ m: Mode) -> Color {
+        switch m {
+        case .veryQuiet: return C.hex(0x0071E3)
+        case .quiet: return C.hex(0x248A3D)
+        case .normal: return C.hex(0x6E6E73)
+        case .power: return C.hex(0xC93400)
+        }
+    }
+    var modeNote: String {
+        if e.eco { return "«Еко»: найменше споживання, датчики читаються рідше. Для днів без світла." }
+        if e.ai { return "«ШІ»: повна потужність, Mac не засинає, поки працює модель." }
+        return e.mode.note
+    }
+    var modes: some View {
+        let list: [(Mode, String)] = Mode.allCases.filter { $0 != .power || Quiet.high }.map { ($0, $0.title) }
+        let sel: Mode? = e.eco || e.ai ? nil : e.mode
+        return Card("Режим", e.autoReason.map { "автоматика: \($0)" }) {
+            Pick(items: list, sel: sel, color: HomePage.tint) { e.pick($0) }
+            Text(modeNote).t(13, .regular, C.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            Line()
+            HStack(spacing: 8) { Btn(e.eco ? "Вимкнути «Еко»" : "Еко", main: e.eco) { e.toggleEco() }; Btn(e.ai ? "Вимкнути «ШІ»" : "ШІ", main: e.ai) { e.toggleAI() }; Spacer() }
+        }
+    }
+    var numbers: some View {
+        let fan: String = e.s.fan.map { $0 < 1 ? "стоїть" : "\(Int($0)) об/хв" } ?? "немає"
+        let a = [Stat("Процесор", F.deg(e.s.cpuTemp)), Stat("Навантаження", F.pct(e.s.cpu)), Stat("Відеоядра", F.pct(e.s.gpu))]
+        let b = [Stat("Споживання", F.watt(e.watts(e.s).0)), Stat("Пам'ять", F.ram(e.s.memUsed)), Stat("Вентилятор", fan)]
+        return Card("Показники", Machine.chip) { Stats(a); Line(); Stats(b) }
+    }
+    var state: some View {
+        let safe = checks.isEmpty ? "перевіряю…" : checks.contains { $0.ok == false } ? "Перевір" : "Гаразд"
+        let cool: String = e.cooling.load.map { $0 >= 7 ? "Почисти" : "пилу не видно" } ?? "збираю дані"
+        let k = e.days[F.day(Date())]?.kwh ?? 0
+        let bat: String? = e.s.battery.map { b in "\(b.percent)% · " + (b.charging ? "заряджається" : b.plugged ? "від мережі" : "від батареї") }
+        return Card("Стан Mac") {
+            Row("Захист") { link(safe, 7, 0) }
+            if let b = bat { Row("Батарея") { link(b, 2, 1) } }
+            Row("Диск") { link("вільно \(F.bytes(e.s.free)) з \(F.bytes(e.s.total))", 8, 0) }
+            Row("Охолодження") { link(cool, 2, 3) }
+            Row("Сьогодні") { link("\(F.n(k, 2)) кВт·год · \(F.n(k * e.tariff, 2)) ₴", 6, 0) }
+        }
     }
     func link(_ s: String, _ a: Int, _ b: Int) -> some View {
         Button(action: { nav.go(a, b) }) { HStack(spacing: 6) { Text(s).t(13, .regular, C.ink2); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundColor(C.ink2) }.contentShape(Rectangle()) }.buttonStyle(PlainButtonStyle())

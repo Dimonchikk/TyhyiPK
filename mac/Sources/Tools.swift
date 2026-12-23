@@ -103,7 +103,7 @@ enum Cleaner {
 }
 
 // ── ШІ-моделі на диску ──
-struct AIModel: Identifiable { var name: String, place: String, size: Double, url: URL?; var id: String { place + name } }
+struct AIModel: Identifiable { var name: String, place: String, size: Double, url: URL? = nil; var id: String { place + name } }
 enum AIModels {
     static let ollama = ["/usr/local/bin/ollama", "/opt/homebrew/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama"]
     static func find() -> [AIModel] {
@@ -312,7 +312,13 @@ enum Crashes {
 
 // ── Інтернет ──
 final class SpeedTest: NSObject, ObservableObject, URLSessionDataDelegate, URLSessionTaskDelegate {
-    @Published var ping: Double?, jitter: Double?, down: Double?, up: Double?, step: String?, progress = 0.0, error: String?
+    @Published var ping: Double?
+    @Published var jitter: Double?
+    @Published var down: Double?
+    @Published var up: Double?
+    @Published var step: String?
+    @Published var progress = 0.0
+    @Published var error: String?
     @Published var vpn: [(String, String)] = []
     private var got = 0.0, sent = 0.0
     private let lock = NSLock()
@@ -326,16 +332,25 @@ final class SpeedTest: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         ping = nil; jitter = nil; down = nil; up = nil; error = nil; progress = 0.03; step = "Вимірюю пінг…"
         bg {
             let o = run("/sbin/ping", ["-c", "10", "-i", "0.2", "1.1.1.1"], timeout: 15).out
-            let ts = o.split(separator: "\n").compactMap { l -> Double? in l.range(of: "time=").flatMap { Double(l[$0.upperBound...].split(separator: " ")[0]) } }
-            let avg = ts.isEmpty ? nil : ts.reduce(0, +) / Double(ts.count)
-            let jit = ts.count > 1 ? zip(ts.dropFirst(), ts).map { abs($0 - $1) }.reduce(0, +) / Double(ts.count - 1) : nil
-            ui { self.ping = avg; self.jitter = jit; self.step = "Завантаження…"; self.progress = 0.12 }
+            var ts: [Double] = []
+            for l in o.split(separator: "\n") {
+                if let r = l.range(of: "time="), let w = l[r.upperBound...].split(separator: " ").first, let v = Double(w) { ts.append(v) }
+            }
+            var avg: Double?, jit: Double?
+            if !ts.isEmpty { avg = ts.reduce(0, +) / Double(ts.count) }
+            if ts.count > 1 {
+                var sum = 0.0
+                for i in 1..<ts.count { sum += abs(ts[i] - ts[i - 1]) }
+                jit = sum / Double(ts.count - 1)
+            }
+            let av = avg, ji = jit
+            ui { self.ping = av; self.jitter = ji; self.step = "Завантаження…"; self.progress = 0.12 }
             let d = self.measure(up: false, from: 0.12, to: 0.56) { ui { self.down = $0 } }
             ui { self.step = "Відвантаження…" }
             let u = self.measure(up: true, from: 0.56, to: 1) { ui { self.up = $0 } }
             ui {
                 self.down = d; self.up = u; self.step = nil; self.progress = 1
-                if d == nil && avg == nil { self.error = "Немає зв'язку з інтернетом." } else if d == nil { self.error = "Сервер швидкості не відповів. Спробуй за хвилину." }
+                if d == nil && av == nil { self.error = "Немає зв'язку з інтернетом." } else if d == nil { self.error = "Сервер швидкості не відповів. Спробуй за хвилину." }
             }
         }
     }
@@ -469,7 +484,11 @@ enum Games {
 // ── Тест режимів ──
 final class ModeTest: ObservableObject {
     struct R { var temp: Double?, watts: Double?, speed: Double }
-    @Published var step: String?, progress = 0.0, normal: R?, quiet: R?, error: String?
+    @Published var step: String?
+    @Published var progress = 0.0
+    @Published var normal: R?
+    @Published var quiet: R?
+    @Published var error: String?
     func start(_ e: Engine) {
         guard step == nil, !App.demo else { return }
         guard Quiet.low, Quiet.ready else { error = Quiet.low ? "Спершу дозволь перемикати режими на «Зведенні»." : "На цьому Mac немає режиму малого споживання, порівнювати нічого."; return }
