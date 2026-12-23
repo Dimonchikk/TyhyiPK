@@ -98,6 +98,7 @@ namespace TyhyiPK
             {
                 Arrange(p, layoutAvail);
                 laidFor[p] = layoutAvail;
+                if (p == uninstView) GrowUninst(host.Height);
                 host.Fit();
                 if (p == pageEnergy)
                 {

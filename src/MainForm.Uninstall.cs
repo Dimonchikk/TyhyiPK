@@ -44,6 +44,20 @@ namespace TyhyiPK
             lblUninst = Note(p, "", Ui.R(28, 556, 544, 56));
         }
 
+        // На високому екрані список програм займає всю висоту вікна.
+        void GrowUninst(int hostH)
+        {
+            int up = Math.Max(0, hostH - uninstSec.Top - Ui.S(644));
+            var card = uninstSec.Cards[0];
+            card.Height = Ui.S(452) + up; uninstSec.Cards[0] = card;
+            gridUninst.Height = Ui.S(432) + up;
+            lstUninst.Height = Ui.S(444) + up;
+            foreach (Control b in new Control[] { btnUnDo, btnUnForce, btnUnShow }) b.Top = Ui.S(512) + up;
+            lblUninst.Top = Ui.S(556) + up;
+            uninstSec.Height = Ui.S(620) + up;
+            uninstSec.Invalidate();
+        }
+
         void OnUninstShown()
         {
             if (unBusy || unProg != null) return;
