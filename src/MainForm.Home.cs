@@ -170,6 +170,7 @@ namespace TyhyiPK
             uninstView = View(uninstSec);
             noiseView = View(noiseSec);
             scoreView = View(scoreSec);
+            guardView = View(guardSec);
             soundView = View(soundSec);
             calmView = View(calmSec);
 
@@ -180,7 +181,7 @@ namespace TyhyiPK
                 null,
                 sensNames.ToArray(),
                 new[] { "Запущені", "Автозапуск", "Видалення" },
-                new[] { "Графіка", "Статистика" },
+                new[] { "Графіка", "Статистика", "Температура" },
                 null,
                 null,
                 new[] { "Антивірус", "Майнери", "Мережа" },
@@ -194,7 +195,7 @@ namespace TyhyiPK
                 new[] { pageAgent },
                 sensViews.ToArray(),
                 new[] { pageProcs, autorunView, uninstView },
-                new[] { pageGfx, gamesView },
+                new[] { pageGfx, gamesView, guardView },
                 new[] { pageAuto },
                 new[] { pageEnergy },
                 new[] { svcPages[0], svcPages[1], svcPages[2] },
@@ -211,7 +212,7 @@ namespace TyhyiPK
                 null,
                 sensSubs.ToArray(),
                 new[] { "Що працює зараз.", "Що стартує разом з Windows.", "Прибирає програму разом із залишками." },
-                new[] { "Пресети графіки й автоналаштування для 50 ігор.", "Яка гра найбільше гріє ПК." },
+                new[] { "Пресети графіки й автоналаштування для 50 ігор.", "Яка гра найбільше гріє ПК.", "Межа градусів і вентилятори на 100% під час гри." },
                 null,
                 null,
                 new[] { "Антивірус і брандмауер Windows.", "Хто вантажить ПК, коли ти ним не користуєшся.", "Які програми зараз в інтернеті." },
@@ -231,6 +232,8 @@ namespace TyhyiPK
             heroNoise = AddHero(noiseView, "", "", "ear");
             ShowNoiseIdle();
             InitSilenceViews();
+            heroGuard = AddHero(guardView, "", "", "thermo");
+            ShowGuard();
             heroProcs = AddHero(pageProcs, "Програми, що працюють зараз.", "", "apps");
             heroAutorun = AddHero(autorunView, "Автозапуск.", "Читаю список…", "apps");
             heroUninst = AddHero(uninstView, "Читаю список програм…", "", "apps");

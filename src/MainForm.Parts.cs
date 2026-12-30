@@ -154,6 +154,7 @@ namespace TyhyiPK
             if (i == SecSens) RefreshHealth();
             if (i == SecSens && k == sensDust) RefreshAdvice();
             if (show == gamesView || show == testView) RefreshAdvice();
+            if (show == guardView) ShowGuard();
             if (show == pageGfx) OnGfxShown();
             int svc = svcPages == null ? -1 : Array.IndexOf(svcPages, show);
             if (svc >= 0) OnSvcShown(svc);
@@ -270,6 +271,7 @@ namespace TyhyiPK
             stop = true;
             NoiseExit();
             SilenceExit();
+            GuardExit();
             Lhm.ResetGpuFans();
             Energy.Save();
             GameStats.Save();
@@ -283,6 +285,7 @@ namespace TyhyiPK
             stop = true;
             NoiseExit();
             SilenceExit();
+            GuardExit();
             Lhm.ResetGpuFans();
             Energy.Save();
             GameStats.Save();
@@ -629,6 +632,7 @@ namespace TyhyiPK
                 s.GpuFanPct = d.GpuFanPct;
                 s.GpuLoad = d.GpuLoad;
                 s.CpuClock = d.CpuClock; s.GpuClock = d.GpuClock; s.GpuMemUsed = d.GpuMemUsed; s.GpuMemTotal = d.GpuMemTotal;
+                DriveGuard(s, tick);
                 DriveGpuFans(s, tick);
                 try
                 {
@@ -662,7 +666,7 @@ namespace TyhyiPK
                 catch { }   // датчики не повинні зупиняти програму
                 tick++;
                 try { BeginInvoke(new MethodInvoker(() => OnSnapshot(s))); } catch { }
-                Thread.Sleep(tick == 1 ? 700 : vis && !ecoActive ? 2000 : 5000);
+                Thread.Sleep(tick == 1 ? 700 : vis && !ecoActive || guardOn && guardGame != null ? 2000 : 5000);
             }
         }
 
@@ -687,6 +691,7 @@ namespace TyhyiPK
             lastStatT = s.Time;
             if (runningGame != null && dt > 0 && !perfTest)
                 GameStats.Add(runningGame, s.CpuTempFromBoard ? double.NaN : s.CpuTemp, s.GpuTemp, dt);
+            GuardSnapshot(s, dt);
             if (!perfTest) Thermal.Add(s);
             if (hasBattery)
             {

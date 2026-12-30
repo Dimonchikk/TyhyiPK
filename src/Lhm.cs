@@ -248,7 +248,7 @@ namespace TyhyiPK
         {
             var d = new LhmData();
             if (!Loaded) return d;
-            List<object> newControls = null;
+            List<object> newControls = null, newBoard = boardControls == null ? new List<object>() : null;
             bool hwsRead = false;
             try
             {
@@ -272,6 +272,11 @@ namespace TyhyiPK
                         {
                             object c = Prop(s, "Control");
                             if (c != null && c.GetType().GetMethod("SetSoftware") != null) newControls.Add(c);
+                        }
+                        if (newBoard != null && isBoard && Convert.ToString(Prop(s, "SensorType")) == "Control")
+                        {
+                            object c = Prop(s, "Control");
+                            if (c != null && c.GetType().GetMethod("SetSoftware") != null) newBoard.Add(c);
                         }
                         object val = Prop(s, "Value");
                         if (val == null) continue;
@@ -313,6 +318,7 @@ namespace TyhyiPK
                 }
             }
             catch { }
+            if (newBoard != null && hwsRead) boardControls = newBoard;
             if (fanControls == null && hwsRead) fanControls = newControls ?? new List<object>();
             return d;
         }
@@ -337,6 +343,38 @@ namespace TyhyiPK
         }
 
         public static bool GpuFansForced { get { return fansForced; } }
+
+        // ── Вентилятори на материнській платі (кулер процесора, корпусні) ──
+        // Лише «на повну» або «як було»: повільніше, ніж вирішила плата, програма їх ніколи не крутить.
+        static List<object> boardControls;
+        static bool boardForced;
+        public static bool? BoardFansControllable
+        {
+            get
+            {
+                if (!Tried) return null;
+                if (!Loaded) return false;
+                var c = boardControls;
+                return c == null ? (bool?)null : c.Count > 0;
+            }
+        }
+        public static void BoardFansFull(bool again)
+        {
+            lock (sync)
+            {
+                if (boardControls == null || boardControls.Count == 0 || (boardForced && !again)) return;
+                foreach (object c in boardControls) try { c.GetType().GetMethod("SetSoftware").Invoke(c, new object[] { Clamp(c, 100) }); boardForced = true; } catch { }
+            }
+        }
+        public static void ResetBoardFans()
+        {
+            lock (sync)
+            {
+                if (!boardForced) return;
+                foreach (object c in boardControls) try { var m = c.GetType().GetMethod("SetDefault", Type.EmptyTypes); if (m != null) m.Invoke(c, null); } catch { }
+                boardForced = false;
+            }
+        }
 
         static float Clamp(object c, double pct)
         {

@@ -123,6 +123,7 @@ namespace TyhyiPK
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             Gpu.Detect();
+            HeatBrake.Recover();
 
             // ── Бокове меню й заголовок ──
             nav = new Sidebar();
@@ -351,6 +352,7 @@ namespace TyhyiPK
             BuildUninstall();
             BuildNoise();
             BuildSilence();
+            BuildHeatGuard();
             SetupNavSubs();
 
             // ── Значок біля годинника ──

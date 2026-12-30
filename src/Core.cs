@@ -293,7 +293,15 @@ namespace TyhyiPK
             return v >= target ? 5 : v;
         }
 
+        public static void Commit() { Run("/setactive SCHEME_CURRENT"); }
+
         public static bool Apply(string mode)
+        {
+            // Спершу відпускаємо «гальма» межі температури: вони повернуться самі вже поверх нового режиму.
+            lock (HeatBrake.Sync) { HeatBrake.ReleaseCpu(); return ApplyCore(mode); }
+        }
+
+        static bool ApplyCore(string mode)
         {
             bool ok;
             if (mode == "normal")

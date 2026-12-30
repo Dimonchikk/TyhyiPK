@@ -30,7 +30,8 @@ namespace TyhyiPK
         // Викликається з потоку датчиків після кожного зчитування.
         void DriveGpuFans(Snapshot s, int tick)
         {
-            if (gpuFansWant && Lhm.GpuFansControllable == true)
+            if (s.GuardFans && Lhm.GpuFansControllable == true) Lhm.SetGpuFans(100, tick % 30 == 0);      // межа температури в грі
+            else if (gpuFansWant && Lhm.GpuFansControllable == true)
             {
                 double pct = Math.Round(AiFanCurve(s.GpuTemp));
                 // Раз на хвилину ставимо значення ще раз — на випадок, якщо драйвер повернув своє.

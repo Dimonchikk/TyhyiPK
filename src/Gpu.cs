@@ -82,8 +82,12 @@ namespace TyhyiPK
         public static bool Apply(string mode)
         {
             if (!CanLimit) return false;
-            string o;
-            return Tool.Run(Smi, "-i 0 -pl " + Target(mode).ToString("0", Inv), out o, 10000) == 0;
+            lock (HeatBrake.Sync)
+            {
+                HeatBrake.ReleaseGpu();
+                string o;
+                return Tool.Run(Smi, "-i 0 -pl " + Target(mode).ToString("0", Inv), out o, 10000) == 0;
+            }
         }
 
         public static string ModeFor(double limit, string preferred)

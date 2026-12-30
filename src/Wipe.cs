@@ -20,6 +20,7 @@ namespace TyhyiPK
 
             // 1. Процесор і відеокарта — назад до звичайного режиму.
             // Якщо програма ніколи не міняла режим, збережених початкових налаштувань немає, і чіпати нічого не треба.
+            try { HeatBrake.Close(); Lhm.ResetBoardFans(); } catch { }
             try { if (Power.HasSavedState && !Power.Apply("normal")) problems.Add("не вдалося повернути звичайний режим процесора"); }
             catch { problems.Add("не вдалося повернути звичайний режим процесора"); }
             try
