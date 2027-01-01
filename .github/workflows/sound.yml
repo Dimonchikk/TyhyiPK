@@ -1,4 +1,4 @@
-name: Перевірка мов
+name: Перевірка мов у програмі
 on:
   push:
     branches: [sound-test]
@@ -6,26 +6,18 @@ permissions:
   contents: read
 jobs:
   win:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    runs-on: windows-11-arm
+    timeout-minutes: 50
     steps:
+      - uses: actions/checkout@v4
       - shell: powershell
         run: |
-          $ErrorActionPreference='Continue'
-          (Get-CimInstance Win32_OperatingSystem).Caption; (gp 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-          Get-Command -Module LanguagePackManagement,International | ft Name,Source -auto | out-string -width 120
-          'installed:'; Get-InstalledLanguage | fl | out-string
-          Get-WinUserLanguageList | fl | out-string
-          foreach($l in 'uk-UA','ka-GE'){ $t=Get-Date; try { Install-Language $l -ExcludeFeatures -ErrorAction Stop | fl | out-string } catch { "ERR $l " + $_.Exception.GetType().FullName + ' ' + $_.Exception.HResult + ' ' + $_ }; "$l took " + ((Get-Date)-$t).TotalSeconds }
-          'after:'; Get-InstalledLanguage | fl | out-string
-          reg query HKLM\SYSTEM\CurrentControlSet\Control\MUI\UILanguages
-          Set-WinUILanguageOverride uk-UA; "override: $(Get-WinUILanguageOverride)"
-          try { Set-SystemPreferredUILanguage uk-UA; "syspref: $(Get-SystemPreferredUILanguage)" } catch { "ERR $_" }
-          reg query "HKCU\Control Panel\Desktop" /v PreferredUILanguages
-          reg query "HKCU\Control Panel\Desktop" /v PreferredUILanguagesPending
-          reg query "HKCU\Control Panel\International\User Profile" /s
-          exit 0
+          $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          cd src
+          & $csc /nologo /codepage:65001 /target:winexe /define:LINUXTEST /out:T.exe /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Xml.dll (Get-ChildItem *.cs | % Name) | Select-String error
+          $env:GLOG="$env:TEMP\g.txt"; $env:FSMI="$env:TEMP\smi.cmd"
+          Set-Content $env:FSMI -Encoding ascii -Value @('@echo off','echo %* >> "%TEMP%\smi.log"','echo %* | findstr /C:"power.default" >nul && echo 160.00, 100.00, 180.00, 150.00, 90.00, 70, FAKE GPU','echo %* | findstr /C:"clocks.max" >nul && echo 2500','exit /b 0')
+          $p=Start-Process .\T.exe -ArgumentList '/light' -PassThru
+          $p.WaitForExit(2700000) | Out-Null
+          Get-Content $env:GLOG -Encoding UTF8; '--- smi'; Get-Content "$env:TEMP\smi.log"
+          $o="$env:TEMP\n0.txt"; Start-Process .\T.exe -ArgumentList '/noisetest',$o -Wait; Get-Content $o -Encoding UTF8

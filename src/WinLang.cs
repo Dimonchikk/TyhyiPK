@@ -1,0 +1,151 @@
+﻿// Тихий ПК — мова всієї Windows: завантажити мовний пакет засобами самої Windows і зробити його мовою меню та вікон.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32;
+
+namespace TyhyiPK
+{
+    class LangDef { public string Tag, Name, Native; }
+
+    static class WinLang
+    {
+        // Лише мови з повним пакетом: решту Windows перекладає частково й не дає ставити командою.
+        public static readonly LangDef[] All = Parse(
+            "uk-UA|Українська|Українська;en-US|Англійська (США)|English (United States);en-GB|Англійська (Британія)|English (United Kingdom);" +
+            "pl-PL|Польська|Polski;de-DE|Німецька|Deutsch;fr-FR|Французька|Français;es-ES|Іспанська|Español;it-IT|Італійська|Italiano;" +
+            "pt-PT|Португальська|Português;pt-BR|Португальська (Бразилія)|Português (Brasil);es-MX|Іспанська (Мексика)|Español (México);fr-CA|Французька (Канада)|Français (Canada);" +
+            "cs-CZ|Чеська|Čeština;sk-SK|Словацька|Slovenčina;ro-RO|Румунська|Română;hu-HU|Угорська|Magyar;bg-BG|Болгарська|Български;" +
+            "lt-LT|Литовська|Lietuvių;lv-LV|Латиська|Latviešu;et-EE|Естонська|Eesti;fi-FI|Фінська|Suomi;sv-SE|Шведська|Svenska;nb-NO|Норвезька|Norsk bokmål;da-DK|Данська|Dansk;" +
+            "nl-NL|Нідерландська|Nederlands;el-GR|Грецька|Ελληνικά;tr-TR|Турецька|Türkçe;hr-HR|Хорватська|Hrvatski;sr-Latn-RS|Сербська|Srpski;sl-SI|Словенська|Slovenščina;" +
+            "ca-ES|Каталонська|Català;eu-ES|Баскська|Euskara;gl-ES|Галісійська|Galego;he-IL|Іврит|עברית;ar-SA|Арабська|العربية;" +
+            "ja-JP|Японська|日本語;ko-KR|Корейська|한국어;zh-CN|Китайська (спрощена)|中文(简体);zh-TW|Китайська (традиційна)|中文(繁體);" +
+            "th-TH|Тайська|ไทย;vi-VN|В'єтнамська|Tiếng Việt;id-ID|Індонезійська|Indonesia;ru-RU|Російська|Русский");
+
+        static LangDef[] Parse(string s) { return s.Split(';').Select(x => x.Split('|')).Select(p => new LangDef { Tag = p[0], Name = p[1], Native = p[2] }).ToArray(); }
+
+        public static LangDef Get(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return null;
+            return All.FirstOrDefault(l => string.Equals(l.Tag, tag, StringComparison.OrdinalIgnoreCase))
+                ?? All.FirstOrDefault(l => l.Tag.StartsWith(tag.Split('-')[0] + "-", StringComparison.OrdinalIgnoreCase));
+        }
+        public static string NameOf(string tag) { var l = Get(tag); return l != null ? l.Name.ToLower(CultureInfo.CurrentCulture) : tag; }
+
+        [DllImport("kernel32.dll")]
+        static extern ushort GetUserDefaultUILanguage();
+
+        // Мова, якою Windows говорить у цьому сеансі.
+        public static string Current()
+        {
+            try { return new CultureInfo(GetUserDefaultUILanguage()).Name; }
+            catch { return CultureInfo.InstalledUICulture.Name; }
+        }
+
+        // Мова, яка ввімкнеться після наступного входу (null — без змін).
+        public static string Pending()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
+                {
+                    var v = k == null ? null : k.GetValue("PreferredUILanguagesPending") as string[];
+                    return v != null && v.Length > 0 && v[0] != "" && !string.Equals(v[0], Current(), StringComparison.OrdinalIgnoreCase) ? v[0] : null;
+                }
+            }
+            catch { return null; }
+        }
+
+        public static HashSet<string> Installed()
+        {
+            var h = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Current() };
+            try
+            {
+                using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\MUI\UILanguages"))
+                    if (k != null) foreach (string n in k.GetSubKeyNames()) h.Add(n);
+            }
+            catch { }
+            return h;
+        }
+
+        // «Single Language» — видання Windows, яке Microsoft продає рівно з однією мовою.
+        public static bool SingleLanguage
+        {
+            get
+            {
+                try { return ((Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID", "") as string) ?? "").StartsWith("CoreSingleLanguage", StringComparison.OrdinalIgnoreCase); }
+                catch { return false; }
+            }
+        }
+
+        static string PsDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0"); } }
+
+        // Команда завантаження мов є у Windows 11; у Windows 10 її зазвичай немає.
+        public static bool CanDownload { get { return Directory.Exists(Path.Combine(PsDir, "Modules\\LanguagePackManagement")); } }
+
+        static string Script(string tag, bool install, string culture)
+        {
+            return string.Join("\n", new[]
+            {
+                "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $t='" + tag + "'",
+                "function S($x){ try { [Console]::Out.WriteLine($x); [Console]::Out.Flush() } catch {} }",
+                "try {",
+                install ? "S 'STEP install'; try { Install-Language $t -ExcludeFeatures | Out-Null } catch { if (-not (Test-Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\$t\")) { throw } }" : "",
+                "S 'STEP apply'",
+                // Нова мова стає першою, решта мов і клавіатур лишаються.
+                "$old=Get-WinUserLanguageList; $n=New-WinUserLanguageList $t; $tag=$n[0].LanguageTag",
+                "$have=@($old | Where-Object { $_.LanguageTag -eq $tag }); if ($have.Count) { $n.Clear(); $n.Add($have[0]) }",
+                "foreach ($l in $old) { if ($l.LanguageTag -ne $tag) { $n.Add($l) } }",
+                // Розкладка за замовчуванням — та сама, що й була: інакше пароль при вході не набереться.
+                "$kb=$null; if ($old.Count -and $old[0].InputMethodTips.Count) { $kb=$old[0].InputMethodTips[0] }",
+                "$keep=Get-WinDefaultInputMethodOverride",
+                "Set-WinUserLanguageList $n -Force",
+                "if ($kb -and -not $keep) { try { Set-WinDefaultInputMethodOverride -InputTip $kb } catch {} }",
+                "Set-WinUILanguageOverride $t",
+                culture != null ? "try { Set-Culture '" + culture + "' } catch {}" : "",
+                "if (Get-Command Set-SystemPreferredUILanguage -ErrorAction SilentlyContinue) { try { Set-SystemPreferredUILanguage $t | Out-Null } catch {} }",
+                "S 'STEP done'",
+                "} catch { S ('ERR ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.Exception.Message))); exit 1 }",
+            });
+        }
+
+        // Виконується у фоні. step: install → apply. Повертає null або текст помилки.
+        public static string Apply(string tag, bool install, string culture, Action<string> step)
+        {
+            if (Get(tag) == null || Get(tag).Tag != tag) return "Невідома мова.";
+            string err = null;
+            bool done = false;
+            try
+            {
+                var psi = new ProcessStartInfo(Path.Combine(PsDir, "powershell.exe"),
+                    "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(tag, install, culture))))
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+                using (var p = Process.Start(psi))
+                {
+                    string line;
+                    while ((line = p.StandardOutput.ReadLine()) != null)
+                    {
+                        if (line == "STEP done") done = true;
+                        else if (line.StartsWith("STEP ")) step(line.Substring(5));
+                        else if (line.StartsWith("ERR ")) try { err = Encoding.UTF8.GetString(Convert.FromBase64String(line.Substring(4))); } catch { err = "невідома помилка"; }
+                    }
+                    p.WaitForExit();
+                }
+            }
+            catch (Exception ex) { return ex.Message; }
+            return done ? null : err ?? "Windows не закінчила зміну мови.";
+        }
+
+        public static string Test()
+        {
+            if (All.Length != 43 || All.Select(l => l.Tag).Distinct().Count() != 43) return "мов " + All.Length;
+            foreach (var l in All) if (string.IsNullOrEmpty(l.Name) || string.IsNullOrEmpty(l.Native) || Get(l.Tag) != l) return l.Tag;
+            return Get("de-AT").Tag == "de-DE" ? null : "de-AT";
+        }
+    }
+}
