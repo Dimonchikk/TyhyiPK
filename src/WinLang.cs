@@ -35,7 +35,7 @@ namespace TyhyiPK
             return All.FirstOrDefault(l => string.Equals(l.Tag, tag, StringComparison.OrdinalIgnoreCase))
                 ?? All.FirstOrDefault(l => l.Tag.StartsWith(tag.Split('-')[0] + "-", StringComparison.OrdinalIgnoreCase));
         }
-        public static string NameOf(string tag) { var l = Get(tag); return l != null ? l.Name.ToLower(CultureInfo.CurrentCulture) : tag; }
+        public static string NameOf(string tag) { var l = Get(tag); return l != null ? char.ToLower(l.Name[0]) + l.Name.Substring(1) : tag; }
 
         [DllImport("kernel32.dll")]
         static extern ushort GetUserDefaultUILanguage();
@@ -83,6 +83,15 @@ namespace TyhyiPK
             }
         }
 
+        static bool IsArm
+        {
+            get
+            {
+                try { return (Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment", "PROCESSOR_ARCHITECTURE", "") as string) == "ARM64"; }
+                catch { return false; }
+            }
+        }
+
         static string PsDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0"); } }
 
         // Команда завантаження мов є у Windows 11; у Windows 10 її зазвичай немає.
@@ -122,8 +131,11 @@ namespace TyhyiPK
             bool done = false;
             try
             {
-                var psi = new ProcessStartInfo(Path.Combine(PsDir, "powershell.exe"),
-                    "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(tag, install, culture))))
+                string exe = Path.Combine(PsDir, "powershell.exe"),
+                    args = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(tag, install, culture)));
+                // На ПК з ARM ця програма працює через емуляцію, а модуль мов вантажиться лише в «рідний» PowerShell.
+                if (IsArm) { args = "/d /c start \"\" /b /wait /machine arm64 \"" + exe + "\" " + args; exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"); }
+                var psi = new ProcessStartInfo(exe, args)
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
                 using (var p = Process.Start(psi))
                 {
@@ -145,6 +157,7 @@ namespace TyhyiPK
         {
             if (All.Length != 43 || All.Select(l => l.Tag).Distinct().Count() != 43) return "мов " + All.Length;
             foreach (var l in All) if (string.IsNullOrEmpty(l.Name) || string.IsNullOrEmpty(l.Native) || Get(l.Tag) != l) return l.Tag;
+            if (Convert.ToBase64String(Encoding.Unicode.GetBytes(Script("sr-Latn-RS", true, "sr-Latn-RS"))).Length > 7800) return "задовга команда";
             return Get("de-AT").Tag == "de-DE" ? null : "de-AT";
         }
     }
