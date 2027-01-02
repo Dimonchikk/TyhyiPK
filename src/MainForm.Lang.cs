@@ -1,0 +1,139 @@
+﻿// Тихий ПК — сторінка «Параметри → Мова Windows».
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace TyhyiPK
+{
+    partial class MainForm
+    {
+        const int SubLang = 1;            // підрозділ «Параметрів»
+        Page langSec, langView;
+        HeroCard heroLang;
+        InfoList lstLang;
+        SearchBox findLang;
+        Label lblLangName, lblLangState;
+        Toggle tgLangFmt;
+        PillBtn btnLang, btnLangOut;
+        LangDef lang;
+        string langBusy, langStep, langErr;      // тег мови, яку зараз ставимо; крок; остання помилка
+        DateTime langFrom;
+        System.Windows.Forms.Timer langTimer;
+
+        void BuildLang()
+        {
+            var p = langSec = Section(764);
+            p.Cards.Add(Ui.R(24, 0, 552, 186));
+            lblLangName = Ui.MakeLabel(p, "", Ui.R(40, 12, 520, 30), Ui.Title, Ui.CInk, Ui.CCard);
+            lblLangState = Ui.MakeLabel(p, "", Ui.R(40, 42, 520, 36), Ui.Small, Ui.CInk2, Ui.CCard);
+            p.Lines.Add(Ui.R(40, 84, 520, 0));
+            RowLabel(p, "Дати, час і числа теж цією мовою", Ui.R(40, 93, 420, 26));
+            tgLangFmt = NewToggle(p, 91);
+            tgLangFmt.Checked = true;
+            btnLang = SecBtn(p, "", Ui.R(40, 136, 250, 36), (s, e) => LangApply(), true);
+            btnLangOut = SecBtn(p, "Вийти й увійти знову", Ui.R(300, 136, 260, 36), (s, e) => LangSignOut(), false);
+            btnLang.OnBg = btnLangOut.OnBg = false;
+
+            p.SetCaption("lng", Ui.R(40, 202, 520, 18), "Мови|усі, на які Windows перекладено повністю");
+            findLang = new SearchBox("Знайти мову…") { Bounds = Ui.R(24, 226, 552, 38) };
+            findLang.Box.TextChanged += (s, e) => FillLangs();
+            p.Controls.Add(findLang);
+            lstLang = SecList(p, Ui.R(24, 274, 552, 468), "Такої мови в списку немає.");
+            lstLang.SelectionChanged += (s, e) =>
+            {
+                var it = lstLang.SelectedItem;
+                var l = it == null ? null : it.Tag as LangDef;
+                if (l == null || l == lang) return;
+                lang = l; langErr = null;
+                ShowLang();
+            };
+            lang = WinLang.Get(WinLang.Current() == "uk-UA" ? "en-US" : "uk-UA");
+            langTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            langTimer.Tick += (s, e) => { if (Visible && curPage == langView) ShowLangHero(); };
+        }
+
+        void OnLangShown() { FillLangs(); ShowLang(); }
+
+        void FillLangs()
+        {
+            string q = findLang.Box.Text.Trim(), cur = WinLang.Current(), next = WinLang.Pending();
+            var have = WinLang.Installed();
+            lstLang.SetItems(WinLang.All
+                .Where(l => q == "" || (l.Name + " " + l.Native + " " + l.Tag).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                .OrderByDescending(l => l.Tag == cur).ThenByDescending(l => have.Contains(l.Tag))
+                .Select(l => new InfoItem
+                {
+                    Title = l.Name, Sub = l.Native, Tag = l,
+                    Right = l.Tag == cur ? "зараз" : l.Tag == next ? "після входу" : have.Contains(l.Tag) ? "завантажена" : "",
+                    RightColor = l.Tag == cur ? Ui.Green : l.Tag == next ? Ui.Orange : (System.Drawing.Color?)null,
+                }).ToList());
+            if (lstLang.Selected < 0) { lstLang.Selected = lstLang.Items.FindIndex(i => i.Tag == lang); lstLang.Invalidate(); }
+        }
+
+        void ShowLang()
+        {
+            if (heroLang == null || lang == null) return;
+            string cur = WinLang.Current(), next = WinLang.Pending();
+            bool have = WinLang.Installed().Contains(lang.Tag), busy = langBusy != null, now = lang.Tag == cur && next == null;
+            lblLangName.Text = lang.Name + (lang.Native != lang.Name ? " · " + lang.Native : "");
+            lblLangState.Text = now ? "Ця мова вже ввімкнена."
+                : lang.Tag == next ? "Мова готова. Вийди з Windows і ввійди знову."
+                : have ? "Уже завантажена, увімкнеться за кілька секунд."
+                : WinLang.CanDownload ? "Програма завантажить її з серверів Microsoft. Це займе 5–25 хвилин, ПК можна користуватися."
+                : "Ця Windows не дозволяє програмам завантажувати мови. Кнопка відкриє вікно Windows: натисни там «Додати мову», а потім повернись сюди.";
+            btnLang.Text = busy ? "Зачекай…" : have ? "Увімкнути мову" : WinLang.CanDownload ? "Завантажити й увімкнути" : "Відкрити вікно Windows";
+            btnLang.Enabled = !busy && !now && lang.Tag != next;
+            btnLangOut.Visible = next != null && !busy;
+            ShowLangHero();
+        }
+
+        void ShowLangHero()
+        {
+            string cur = WinLang.Current(), next = WinLang.Pending();
+            if (langBusy != null)
+            {
+                int sec = (int)(DateTime.UtcNow - langFrom).TotalSeconds;
+                heroLang.Set(langStep == "apply" ? "Вмикаю мову…" : "Завантажую: " + WinLang.NameOf(langBusy) + ".",
+                    "Минуло " + sec / 60 + " хв " + (sec % 60).ToString("00") + " с. Не вимикай ПК, вікно можна згорнути.", "net", Ui.Blue);
+            }
+            else if (langErr != null) heroLang.Set("Мову не змінено.", langErr, "warn", Ui.Orange);
+            else if (next != null) heroLang.Set("Майже все: " + WinLang.NameOf(next) + ".", "Мова зміниться, коли вийдеш із Windows і ввійдеш знову.", "check", Ui.Green);
+            else if (WinLang.SingleLanguage) heroLang.Set("Ця Windows лише з однією мовою.", "У тебе видання «Single Language». Microsoft не дозволяє міняти в ньому мову.", "warn", Ui.Orange);
+            else heroLang.Set("Мова Windows: " + WinLang.NameOf(cur) + ".", "Вибери мову, і меню, вікна та налаштування Windows перейдуть на неї.", "net", Ui.Blue);
+        }
+
+        void LangApply()
+        {
+            if (langBusy != null || lang == null) return;
+            bool have = WinLang.Installed().Contains(lang.Tag);
+            if (!have && !WinLang.CanDownload) { try { Process.Start("ms-settings:regionlanguage"); } catch { } return; }
+            if (!Program.IsAdmin) { langErr = "Потрібні права адміністратора: закрий програму й запусти її від імені адміністратора."; ShowLang(); return; }
+            string tag = lang.Tag, cur = WinLang.Current();
+            // Що було до першої зміни: коли людина повернеться до своєї мови, повернеться і її формат дат.
+            if (Settings.Get("LangOld", "") == "") { Settings.Set("LangOld", cur); Settings.Set("LangOldFmt", System.Globalization.CultureInfo.CurrentCulture.Name); }
+            string fmt = !tgLangFmt.Checked ? null : tag == Settings.Get("LangOld", "") ? Settings.Get("LangOldFmt", tag) : tag;
+            langBusy = tag; langErr = null; langStep = have ? "apply" : "install"; langFrom = DateTime.UtcNow;
+            langTimer.Start();
+            ShowLang();
+            RunBg(() =>
+            {
+                string err = WinLang.Apply(tag, !have, fmt, st => langStep = st);
+                Ui_(() =>
+                {
+                    langTimer.Stop();
+                    langBusy = null;
+                    langErr = err == null ? null : have ? "Windows відповіла: " + err : "Перевір інтернет і чи працює Windows Update, тоді спробуй ще раз. Windows відповіла: " + err;
+                    FillLangs(); ShowLang();
+                    if (!Visible) tray.ShowBalloonTip(5000, "Тихий ПК", err == null ? "Мова готова. Вийди з Windows і ввійди знову." : "Мову змінити не вдалося.", err == null ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                });
+            });
+        }
+
+        void LangSignOut()
+        {
+            if (MessageBox.Show(this, "Windows зараз закриє всі програми й покаже екран входу. Збережи свою роботу.\n\nВийти?", "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try { Process.Start(new ProcessStartInfo("shutdown.exe", "/l") { UseShellExecute = false, CreateNoWindow = true }); } catch { }
+        }
+    }
+}

@@ -15,7 +15,7 @@ namespace TyhyiPK
 {
     static class AppVersion
     {
-        public const string Text = "6.1";        // показується в програмі
-        public const string Full = "6.1.0.0";   // для «Властивості → Подробиці»
+        public const string Text = "6.2";        // показується в програмі
+        public const string Full = "6.2.0.0";   // для «Властивості → Подробиці»
     }
 }

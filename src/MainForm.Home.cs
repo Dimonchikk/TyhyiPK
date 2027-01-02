@@ -171,6 +171,7 @@ namespace TyhyiPK
             noiseView = View(noiseSec);
             scoreView = View(scoreSec);
             guardView = View(guardSec);
+            langView = View(langSec);
             soundView = View(soundSec);
             calmView = View(calmSec);
 
@@ -186,7 +187,7 @@ namespace TyhyiPK
                 null,
                 new[] { "Антивірус", "Майнери", "Мережа" },
                 new[] { "Очищення", "Windows", "Збої", "Інтернет" },
-                null,
+                new[] { "Загальні", "Мова Windows" },
                 new[] { "Оцінка", "Шумомір", "Звуки", "Тиха година" },
             };
             views = new[]
@@ -200,7 +201,7 @@ namespace TyhyiPK
                 new[] { pageEnergy },
                 new[] { svcPages[0], svcPages[1], svcPages[2] },
                 new[] { svcPages[3], svcPages[5], svcPages[6], svcPages[4] },
-                new[] { pageIcon },
+                new[] { pageIcon, langView },
                 new[] { scoreView, noiseView, soundView, calmView },
             };
             var sensSubs = new List<string> { "Температури, навантаження й споживання наживо." };
@@ -217,7 +218,7 @@ namespace TyhyiPK
                 null,
                 new[] { "Антивірус і брандмауер Windows.", "Хто вантажить ПК, коли ти ним не користуєшся.", "Які програми зараз в інтернеті." },
                 new[] { "Звільни місце на диску.", "Цілісність системних файлів.", "Сині екрани й вильоти програм.", "Швидкість, пінг і VPN." },
-                null,
+                new[] { "Вигляд, запуск, оновлення й значок біля годинника.", "Уся Windows мовою, яку вибереш." },
                 new[] { "Наскільки тихо працює ПК і що ще можна зробити.", "Наскільки гучно працює ПК.", "Дощ, море чи вогнище замість гулу вентиляторів.", "Тиша на вибраний час одним натиском." },
             };
             nav.SubClicked += GoSub;
@@ -234,6 +235,8 @@ namespace TyhyiPK
             InitSilenceViews();
             heroGuard = AddHero(guardView, "", "", "thermo");
             ShowGuard();
+            heroLang = AddHero(langView, "", "", "net");
+            ShowLang();
             heroProcs = AddHero(pageProcs, "Програми, що працюють зараз.", "", "apps");
             heroAutorun = AddHero(autorunView, "Автозапуск.", "Читаю список…", "apps");
             heroUninst = AddHero(uninstView, "Читаю список програм…", "", "apps");

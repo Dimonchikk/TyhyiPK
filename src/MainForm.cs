@@ -353,6 +353,7 @@ namespace TyhyiPK
             BuildNoise();
             BuildSilence();
             BuildHeatGuard();
+            BuildLang();
             SetupNavSubs();
 
             // ── Значок біля годинника ──

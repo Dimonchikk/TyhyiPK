@@ -155,6 +155,7 @@ namespace TyhyiPK
             if (i == SecSens && k == sensDust) RefreshAdvice();
             if (show == gamesView || show == testView) RefreshAdvice();
             if (show == guardView) ShowGuard();
+            if (show == langView) OnLangShown();
             if (show == pageGfx) OnGfxShown();
             int svc = svcPages == null ? -1 : Array.IndexOf(svcPages, show);
             if (svc >= 0) OnSvcShown(svc);
