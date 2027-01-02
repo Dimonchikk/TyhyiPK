@@ -1,4 +1,4 @@
-name: Перевірка мов у програмі
+name: Перевірка списку мов
 on:
   push:
     branches: [sound-test]
@@ -6,22 +6,16 @@ permissions:
   contents: read
 jobs:
   win:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    runs-on: windows-11-arm
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
       - shell: powershell
         run: |
-          $ErrorActionPreference="Continue"; $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          cd src
-          & $csc /nologo /codepage:65001 /target:winexe /define:LINUXTEST /out:T.exe /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Xml.dll (Get-ChildItem *.cs | % Name) | Select-String error
-          $env:GLOG="$env:TEMP\g.txt"; $env:FSMI="$env:TEMP\smi.cmd"
-          Set-Content $env:FSMI -Encoding ascii -Value @('@echo off','echo %* >> "%TEMP%\smi.log"','echo %* | findstr /C:"power.default" >nul && echo 160.00, 100.00, 180.00, 150.00, 90.00, 70, FAKE GPU','echo %* | findstr /C:"clocks.max" >nul && echo 2500','exit /b 0')
-          $p=Start-Process .\T.exe -ArgumentList '/light' -PassThru
-          $p.WaitForExit(2700000) | Out-Null
-          Get-Content $env:GLOG -Encoding UTF8
-          $o="$env:TEMP\n0.txt"; Start-Process .\T.exe -ArgumentList '/noisetest',$o -Wait; Get-Content $o -Encoding UTF8
+          foreach($case in @('de-DE','en-US'),@('de-DE'),@('uk','de-DE')){ $o=New-WinUserLanguageList $case[0]; if($case.Count -gt 1){$o.Add((New-WinUserLanguageList $case[1])[0])}; Set-WinUserLanguageList $o -Force
+          $t='uk-UA'; $old=Get-WinUserLanguageList
+          $n=New-WinUserLanguageList $t;$tag=$n[0].LanguageTag
+          $h=@($old|?{$_.LanguageTag -eq $tag});if($h.Count){$n.Clear();$n.Add($h[0])}
+          if($tag -notlike 'en*'){$e=@($old|?{$_.LanguageTag -like 'en*'});if($e.Count){$n.Add($e[0])}else{$e=New-WinUserLanguageList en-US;$n.Add($e[0])}}
+          foreach($l in $old){if(@($n|%{$_.LanguageTag}) -notcontains $l.LanguageTag){$n.Add($l)}}
+          Set-WinUserLanguageList $n -Force
+          'RES ' + ($case -join ',') + ' -> ' + ((Get-WinUserLanguageList | %{$_.LanguageTag+'='+($_.InputMethodTips -join '+')}) -join ' ; ') }
