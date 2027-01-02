@@ -51,12 +51,19 @@ namespace TyhyiPK
             catch { return null; }
         }
 
+        static long Boot() { return DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond - (uint)Environment.TickCount / 1000; }
+        public static void RememberSession() { Settings.Set("LangWas", Current() + "|" + Boot()); }
+
         static string ReadSession()
         {
             const string D = @"Control Panel\Desktop";
             if (Reg(Registry.CurrentUser, D, "PreferredUILanguagesPending") != null)
             {
                 // Мову вже змінили, але ще не виходили з Windows.
+                // Після перезапуску програми в тому самому сеансі пам'ятаємо, якою мовою Windows стартувала.
+                var was = Settings.Get("LangWas", "").Split('|');
+                long boot;
+                if (was.Length == 2 && Get(was[0]) != null && long.TryParse(was[1], out boot) && Math.Abs(boot - Boot()) < 300) return was[0];
                 var l = Get(Reg(Registry.CurrentUser, D, "PreferredUILanguages") ?? Reg(Registry.CurrentUser, D + "\\MuiCached", "MachinePreferredUILanguages"));
                 if (l != null) return l.Tag;
             }
@@ -111,26 +118,31 @@ namespace TyhyiPK
         {
             return string.Join("\n", new[]
             {
-                "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $t='" + tag + "'",
-                "function S($x){ try { [Console]::Out.WriteLine($x); [Console]::Out.Flush() } catch {} }",
-                "try {",
-                install ? "S 'STEP install'; try { Install-Language $t -ExcludeFeatures | Out-Null } catch { if (-not (Test-Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\$t\")) { throw } }" : "",
+                "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$t='" + tag + "'",
+                "function S($x){try{[Console]::Out.WriteLine($x);[Console]::Out.Flush()}catch{}}",
+                "try{",
+                // Клавіатури запам'ятовуємо до встановлення: розкладка за замовчуванням має лишитися, інакше пароль при вході не набереться.
+                "$old=Get-WinUserLanguageList;$kb=$null;if($old.Count -and $old[0].InputMethodTips.Count){$kb=$old[0].InputMethodTips[0]};$ov=Get-WinDefaultInputMethodOverride;if($ov){$kb=$ov.InputMethodTip}",
+                // Ставимо навіть тоді, коли мова вже є: так Windows довантажує те, чого бракує, і не лишає суміші двох мов.
+                install ? "S 'STEP install';try{Install-Language $t -CopyToSettings|Out-Null}catch{Install-Language $t -ExcludeFeatures -CopyToSettings|Out-Null}" : "",
+                install ? "$p=Get-InstalledLanguage $t;if(-not $p -or \"$($p.LanguagePacks)\" -match '^(None)?$'){throw 'Language pack is not installed'}" : "",
                 "S 'STEP apply'",
-                // Нова мова стає першою, решта мов і клавіатур лишаються.
-                "$old=Get-WinUserLanguageList; $n=New-WinUserLanguageList $t; $tag=$n[0].LanguageTag",
-                "$have=@($old | Where-Object { $_.LanguageTag -eq $tag }); if ($have.Count) { $n.Clear(); $n.Add($have[0]) }",
-                "foreach ($l in $old) { if ($l.LanguageTag -ne $tag) { $n.Add($l) } }",
-                // Розкладка за замовчуванням — та сама, що й була: інакше пароль при вході не набереться.
-                "$kb=$null; if ($old.Count -and $old[0].InputMethodTips.Count) { $kb=$old[0].InputMethodTips[0] }",
-                "$keep=Get-WinDefaultInputMethodOverride",
+                "$n=New-WinUserLanguageList $t;$tag=$n[0].LanguageTag",
+                "$h=@($old|?{$_.LanguageTag -eq $tag});if($h.Count){$n.Clear();$n.Add($h[0])}",
+                "foreach($l in $old){if($l.LanguageTag -ne $tag){$n.Add($l)}}",
                 "Set-WinUserLanguageList $n -Force",
-                "if ($kb -and -not $keep) { try { Set-WinDefaultInputMethodOverride -InputTip $kb } catch {} }",
+                "if($kb){try{Set-WinDefaultInputMethodOverride -InputTip $kb}catch{}}",
                 "Set-WinUILanguageOverride $t",
-                culture != null ? "try { Set-Culture '" + culture + "' } catch {}" : "",
-                "if (Get-Command Set-SystemPreferredUILanguage -ErrorAction SilentlyContinue) { try { Set-SystemPreferredUILanguage $t | Out-Null } catch {} }",
+                culture != null ? "try{Set-Culture '" + culture + "'}catch{}" : "",
+                "try{Set-SystemPreferredUILanguage $t|Out-Null}catch{}",
+                // Екран входу, системні записи й нові користувачі.
+                "try{Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true}catch{}",
+                // Оновлення Windows і програми з Магазину теж мають довантажити свої переклади.
+                "try{(New-Object -ComObject Microsoft.Update.AutoUpdate).DetectNow()}catch{}",
+                "try{Get-CimInstance -Namespace root\\cimv2\\mdm\\dmmap -ClassName MDM_EnterpriseModernAppManagement_AppManagement01|Invoke-CimMethod -MethodName UpdateScanMethod|Out-Null}catch{}",
                 "S 'STEP done'",
-                "} catch { S ('ERR ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.Exception.Message))); exit 1 }",
-            });
+                "}catch{S('ERR '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.Exception.Message)));exit 1}",
+            }.Where(x => x != ""));
         }
 
         // Виконується у фоні. step: install → apply. Повертає null або текст помилки.

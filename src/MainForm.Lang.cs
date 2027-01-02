@@ -19,6 +19,7 @@ namespace TyhyiPK
         LangDef lang;
         string langBusy, langStep, langErr;      // тег мови, яку зараз ставимо; крок; остання помилка
         DateTime langFrom;
+        bool langDone;      // щойно поставили: потрібне перезавантаження, навіть якщо мова та сама
         System.Windows.Forms.Timer langTimer;
 
         void BuildLang()
@@ -32,7 +33,7 @@ namespace TyhyiPK
             tgLangFmt = NewToggle(p, 91);
             tgLangFmt.Checked = true;
             btnLang = SecBtn(p, "", Ui.R(40, 136, 250, 36), (s, e) => LangApply(), true);
-            btnLangOut = SecBtn(p, "Вийти й увійти знову", Ui.R(300, 136, 260, 36), (s, e) => LangSignOut(), false);
+            btnLangOut = SecBtn(p, "Перезавантажити ПК", Ui.R(300, 136, 260, 36), (s, e) => LangSignOut(), false);
             btnLang.OnBg = btnLangOut.OnBg = false;
 
             p.SetCaption("lng", Ui.R(40, 202, 520, 18), "Мови|усі, на які Windows перекладено повністю");
@@ -65,7 +66,7 @@ namespace TyhyiPK
                 .Select(l => new InfoItem
                 {
                     Title = l.Name, Sub = l.Native, Tag = l,
-                    Right = l.Tag == cur ? "зараз" : l.Tag == next ? "після входу" : have.Contains(l.Tag) ? "завантажена" : "",
+                    Right = l.Tag == cur ? "зараз" : l.Tag == next ? "після перезавантаження" : have.Contains(l.Tag) ? "завантажена" : "",
                     RightColor = l.Tag == cur ? Ui.Green : l.Tag == next ? Ui.Orange : (System.Drawing.Color?)null,
                 }).ToList());
             if (lstLang.Selected < 0) { lstLang.Selected = lstLang.Items.FindIndex(i => i.Tag == lang); lstLang.Invalidate(); }
@@ -75,16 +76,16 @@ namespace TyhyiPK
         {
             if (heroLang == null || lang == null) return;
             string cur = WinLang.Current(), next = WinLang.Pending();
-            bool have = WinLang.Installed().Contains(lang.Tag), busy = langBusy != null, now = lang.Tag == cur && next == null;
+            bool have = WinLang.Installed().Contains(lang.Tag), busy = langBusy != null, now = lang.Tag == cur && next == null, quick = LangQuick(lang.Tag, have);
             lblLangName.Text = lang.Name + (lang.Native != lang.Name ? " · " + lang.Native : "");
-            lblLangState.Text = now ? "Ця мова вже ввімкнена."
-                : lang.Tag == next ? "Мова готова. Вийди з Windows і ввійди знову."
-                : have ? "Уже завантажена, увімкнеться за кілька секунд."
+            lblLangState.Text = now ? (WinLang.CanDownload ? "Уже ввімкнена. Якщо частина вікон лишилася іншою мовою, натисни кнопку: програма довантажить решту." : "Ця мова вже ввімкнена.")
+                : lang.Tag == next ? "Мова готова. Перезавантаж ПК, щоб на неї перейшло все."
+                : quick ? "Уже завантажена, увімкнеться за кілька секунд."
                 : WinLang.CanDownload ? "Програма завантажить її з серверів Microsoft. Це займе 5–25 хвилин, ПК можна користуватися."
                 : "Ця Windows не дозволяє програмам завантажувати мови. Кнопка відкриє вікно Windows: натисни там «Додати мову», а потім повернись сюди.";
-            btnLang.Text = busy ? "Зачекай…" : have ? "Увімкнути мову" : WinLang.CanDownload ? "Завантажити й увімкнути" : "Відкрити вікно Windows";
-            btnLang.Enabled = !busy && !now && lang.Tag != next;
-            btnLangOut.Visible = next != null && !busy;
+            btnLang.Text = busy ? "Зачекай…" : now && WinLang.CanDownload ? "Довантажити повністю" : quick ? "Увімкнути мову" : WinLang.CanDownload ? "Завантажити й увімкнути" : "Відкрити вікно Windows";
+            btnLang.Enabled = !busy && (now ? WinLang.CanDownload : lang.Tag != next);
+            btnLangOut.Visible = (next != null || langDone) && !busy;
             ShowLangHero();
         }
 
@@ -98,10 +99,14 @@ namespace TyhyiPK
                     "Минуло " + sec / 60 + " хв " + (sec % 60).ToString("00") + " с. Не вимикай ПК, вікно можна згорнути.", "net", Ui.Blue);
             }
             else if (langErr != null) heroLang.Set("Мову не змінено.", langErr, "warn", Ui.Orange);
-            else if (next != null) heroLang.Set("Майже все: " + WinLang.NameOf(next) + ".", "Мова зміниться, коли вийдеш із Windows і ввійдеш знову.", "check", Ui.Green);
+            else if (next != null) heroLang.Set("Майже все: " + WinLang.NameOf(next) + ".", "Лишилося перезавантажити ПК. Просто вийти з Windows замало.", "check", Ui.Green);
+            else if (langDone) heroLang.Set("Готово: " + WinLang.NameOf(cur) + ".", "Перезавантаж ПК, щоб довантажене запрацювало всюди.", "check", Ui.Green);
             else if (WinLang.SingleLanguage) heroLang.Set("Ця Windows лише з однією мовою.", "У тебе видання «Single Language». Microsoft не дозволяє міняти в ньому мову.", "warn", Ui.Orange);
             else heroLang.Set("Мова Windows: " + WinLang.NameOf(cur) + ".", "Вибери мову, і меню, вікна та налаштування Windows перейдуть на неї.", "net", Ui.Blue);
         }
+
+        // Швидко, без завантаження: лише повернення до рідної мови Windows (вона завжди повна) або Windows без команди завантаження.
+        static bool LangQuick(string tag, bool have) { return have && (!WinLang.CanDownload || tag == Settings.Get("LangOld", "") && tag != WinLang.Current()); }
 
         void LangApply()
         {
@@ -110,30 +115,33 @@ namespace TyhyiPK
             if (!have && !WinLang.CanDownload) { try { Process.Start("ms-settings:regionlanguage"); } catch { } return; }
             if (!Program.IsAdmin) { langErr = "Потрібні права адміністратора: закрий програму й запусти її від імені адміністратора."; ShowLang(); return; }
             string tag = lang.Tag, cur = WinLang.Current();
+            WinLang.RememberSession();
             // Що було до першої зміни: коли людина повернеться до своєї мови, повернеться і її формат дат.
-            if (Settings.Get("LangOld", "") == "") { Settings.Set("LangOld", cur); Settings.Set("LangOldFmt", System.Globalization.CultureInfo.CurrentCulture.Name); }
+            if (Settings.Get("LangOld", "") == "" && tag != cur) { Settings.Set("LangOld", cur); Settings.Set("LangOldFmt", System.Globalization.CultureInfo.CurrentCulture.Name); }
             string fmt = !tgLangFmt.Checked ? null : tag == Settings.Get("LangOld", "") ? Settings.Get("LangOldFmt", tag) : tag;
-            langBusy = tag; langErr = null; langStep = have ? "apply" : "install"; langFrom = DateTime.UtcNow;
+            bool quick = LangQuick(tag, have);
+            langBusy = tag; langErr = null; langDone = false; langStep = quick ? "apply" : "install"; langFrom = DateTime.UtcNow;
             langTimer.Start();
             ShowLang();
             RunBg(() =>
             {
-                string err = WinLang.Apply(tag, !have, fmt, st => langStep = st);
+                string err = WinLang.Apply(tag, !quick, fmt, st => langStep = st);
                 Ui_(() =>
                 {
                     langTimer.Stop();
                     langBusy = null;
-                    langErr = err == null ? null : have ? "Windows відповіла: " + err : "Перевір інтернет і чи працює Windows Update, тоді спробуй ще раз. Windows відповіла: " + err;
+                    langDone = err == null;
+                    langErr = err == null ? null : quick ? "Windows відповіла: " + err : "Перевір інтернет і чи працює Windows Update, тоді спробуй ще раз. Windows відповіла: " + err;
                     FillLangs(); ShowLang();
-                    if (!Visible) tray.ShowBalloonTip(5000, "Тихий ПК", err == null ? "Мова готова. Вийди з Windows і ввійди знову." : "Мову змінити не вдалося.", err == null ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                    if (!Visible) tray.ShowBalloonTip(5000, "Тихий ПК", err == null ? "Мова готова. Перезавантаж ПК." : "Мову змінити не вдалося.", err == null ? ToolTipIcon.Info : ToolTipIcon.Warning);
                 });
             });
         }
 
         void LangSignOut()
         {
-            if (MessageBox.Show(this, "Windows зараз закриє всі програми й покаже екран входу. Збережи свою роботу.\n\nВийти?", "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            try { Process.Start(new ProcessStartInfo("shutdown.exe", "/l") { UseShellExecute = false, CreateNoWindow = true }); } catch { }
+            if (MessageBox.Show(this, "ПК зараз перезавантажиться, усі програми закриються. Збережи свою роботу.\n\nЯкщо пароль на вході не набирається, перемкни розкладку: Win + пробіл.\n\nПерезавантажити?", "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try { Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { UseShellExecute = false, CreateNoWindow = true }); } catch { }
         }
     }
 }
