@@ -133,7 +133,7 @@ namespace TyhyiPK
                 "if($tag -notlike 'en*'){$e=@($old|?{$_.LanguageTag -like 'en*'});if($e.Count){$n.Add($e[0])}else{$e=New-WinUserLanguageList en-US;$n.Add($e[0])}}",
                 "foreach($l in $old){if(@($n|%{$_.LanguageTag}) -notcontains $l.LanguageTag){$n.Add($l)}}",
                 // Попередню мову, яку теж поставила програма, прибираємо разом із розкладкою.
-                drop != null ? "$x=(New-WinUserLanguageList '" + drop + "')[0].LanguageTag;$r=@($n|?{$_.LanguageTag -eq $x});if($r.Count){[void]$n.Remove($r[0])}" : "",
+                drop != null ? "$x=" + Tags(drop) + ";$r=@($n|?{$x -notcontains $_.LanguageTag});$n.Clear();foreach($l in $r){$n.Add($l)}" : "",
                 "$tips=@($n|%{$_.InputMethodTips});if($kb -and $tips -notcontains $kb){$kb=@($n|?{$_.LanguageTag -like 'en*'})[0].InputMethodTips[0]}",
                 "Set-WinUserLanguageList $n -Force",
                 "if($kb){try{Set-WinDefaultInputMethodOverride -InputTip $kb}catch{}}",
@@ -211,7 +211,7 @@ namespace TyhyiPK
                 "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$t='" + tag + "'",
                 "function S($x){try{[Console]::Out.WriteLine($x);[Console]::Out.Flush()}catch{}}",
                 "try{",
-                "$o=Get-WinUserLanguageList;$x=(New-WinUserLanguageList $t)[0].LanguageTag;$n=@($o|?{$_.LanguageTag -ne $x -and $_.LanguageTag -ne $t})",
+                "$o=Get-WinUserLanguageList;$x=" + Tags(tag) + ";$n=@($o|?{$x -notcontains $_.LanguageTag})",
                 "if($n.Count -and $n.Count -lt $o.Count){$k=New-WinUserLanguageList en-US;$k.Clear();foreach($l in $n){$k.Add($l)}",
                 "$d=Get-WinDefaultInputMethodOverride;$tips=@($n|%{$_.InputMethodTips});Set-WinUserLanguageList $k -Force",
                 "if($d -and $tips -notcontains $d.InputMethodTip -and $tips.Count){Set-WinDefaultInputMethodOverride -InputTip $tips[0]}",
@@ -224,6 +224,14 @@ namespace TyhyiPK
 
         static bool Known(string tag) { return Get(tag) != null && Get(tag).Tag == tag; }
 
+        // Windows записує ту саму мову по-різному: ru-RU чи ru, zh-CN чи zh-Hans-CN.
+        static string[] Variants(string tag)
+        {
+            return tag == "zh-CN" ? new[] { tag, "zh-Hans-CN", "zh-Hans" } : tag == "zh-TW" ? new[] { tag, "zh-Hant-TW", "zh-Hant" }
+                : tag == "en-US" || tag == "en-GB" || tag == "pt-BR" || tag == "es-MX" || tag == "fr-CA" ? new[] { tag } : new[] { tag, tag.Split('-')[0] };
+        }
+        static string Tags(string tag) { return "@('" + string.Join("','", Variants(tag)) + "')"; }
+
         // Чи є мова серед розкладок користувача.
         public static bool InList(string tag)
         {
@@ -232,7 +240,7 @@ namespace TyhyiPK
                 using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\User Profile"))
                 {
                     var v = k == null ? null : k.GetValue("Languages") as string[];
-                    return v != null && v.Any(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase) || string.Equals(x, tag.Split('-')[0], StringComparison.OrdinalIgnoreCase));
+                    return v != null && v.Any(x => Variants(tag).Contains(x, StringComparer.OrdinalIgnoreCase));
                 }
             }
             catch { return false; }

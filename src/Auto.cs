@@ -6,8 +6,8 @@ namespace TyhyiPK { partial class MainForm {
  void Demo(){ var t=new Thread(()=>{ try{ Thread.Sleep(6000); 
   if (Environment.GetEnvironmentVariable("PART")=="fast") {
    Invoke(new MethodInvoker(()=>ShowView(SecProtect,2)));
-   var d=Process.Start(new ProcessStartInfo("curl.exe","-s --limit-rate 3M -o NUL https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA256SUMS https://download.microsoft.com/download/2/0/E/20E90413-712F-438C-988E-FDAA79A8AC3D/dotnetfx35.exe"){UseShellExecute=false,CreateNoWindow=true});
-   for(int i=0;i<7;i++){ Thread.Sleep(3500); string q=""; Invoke(new MethodInvoker(()=>{ foreach(var it in lstNet.Items) q+="\r\n   "+it.Title+" | "+it.Sub+" | "+it.Right; })); L("net "+i+q); }
+   var d=Process.Start(new ProcessStartInfo("curl.exe","-s --limit-rate 3M -o NUL https://speed.cloudflare.com/__down?bytes=99000000"){UseShellExecute=false,CreateNoWindow=true});
+   for(int i=0;i<4;i++){ Thread.Sleep(3500); string q=""; Invoke(new MethodInvoker(()=>{ foreach(var it in lstNet.Items) q+="\r\n   "+it.Title+" | "+it.Sub+" | "+it.Right; })); L("net "+i+q); }
    try{ d.Kill(); }catch{}
    Ps("$o=New-WinUserLanguageList ru-RU;$o.Add((New-WinUserLanguageList en-US)[0]);$o.Add((New-WinUserLanguageList de-DE)[0]);Set-WinUserLanguageList $o -Force;Set-WinDefaultInputMethodOverride -InputTip '0419:00000419';"+LS);
    L("apply uk drop ru: "+(WinLang.Apply("uk-UA",false,"uk-UA","ru-RU",s=>L("step "+s))??"ok")); Ps(LS); L("inlist ru="+WinLang.InList("ru-RU")+" uk="+WinLang.InList("uk-UA")+" de="+WinLang.InList("de-DE"));

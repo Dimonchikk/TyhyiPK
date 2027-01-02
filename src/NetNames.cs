@@ -14,6 +14,23 @@ namespace TyhyiPK
     {
         static readonly Dictionary<string, string> known = new Dictionary<string, string>();   // IP → назва вузла ("" — не вдалося дізнатися)
         static readonly HashSet<string> wanted = new HashSet<string>();
+        static readonly Dictionary<string, DateTime> retry = new Dictionary<string, DateTime>();
+
+        // Власні мережі великих компаній: для адрес, чию назву DNS не знає.
+        static string Range(byte[] b)
+        {
+            if (b.Length != 4) return null;
+            int x = b[0], y = b[1], z = b[2];
+            if (x == 149 && y == 154 && z >= 160 && z < 176 || x == 91 && y == 108) return "Telegram";
+            if (x == 160 && y == 79 && z >= 104 && z < 112) return "Claude";
+            if (x == 140 && y == 82 && z >= 112 && z < 128) return "GitHub";
+            if (x == 142 && (y == 250 || y == 251) || x == 172 && (y == 217 || y == 253) || x == 216 && y == 58 && z >= 192 && z < 224 || x == 74 && y == 125) return "Google";
+            if (x == 52 && y >= 96 && y < 112 || x == 40 && y >= 64 && y < 128 || x == 13 && y == 107 || x == 150 && y == 171 || x == 204 && y == 79 && z >= 195 && z < 198 || x == 20 || x == 4 && y >= 144) return "Microsoft";
+            if (x == 104 && y >= 16 && y < 32 || x == 172 && y >= 64 && y < 72 || x == 162 && (y == 158 || y == 159)) return "сервери Cloudflare";
+            if (x == 151 && y == 101) return "сервери Fastly";
+            return null;
+        }
+
         static DateTime cacheAt = DateTime.MinValue;
 
         static readonly string[][] Brands =
@@ -22,7 +39,7 @@ namespace TyhyiPK
             new[] { "Google", "google.com", "1e100.net", "googleapis.com", "gstatic.com", "googleusercontent.com", "gvt1.com", "gvt2.com", "google.com.ua", "doubleclick.net", "app-measurement.com", "googlesyndication.com", "google-analytics.com", "googletagmanager.com" },
             new[] { "Claude", "claude.ai", "anthropic.com", "claudeusercontent.com", "claude.com" },
             new[] { "ChatGPT", "openai.com", "chatgpt.com", "oaiusercontent.com" },
-            new[] { "Microsoft", "microsoft.com", "windows.com", "windowsupdate.com", "live.com", "office.com", "office.net", "office365.com", "msedge.net", "azure.com", "azureedge.net", "windows.net", "msn.com", "bing.com", "skype.com", "microsoftonline.com", "msftconnecttest.com", "outlook.com", "s-microsoft.com", "trafficmanager.net", "msauth.net", "sharepoint.com", "azurefd.net" },
+            new[] { "Microsoft", "microsoft.com", "windows.com", "windowsupdate.com", "live.com", "office.com", "office.net", "office365.com", "msedge.net", "a-msedge.net", "l-msedge.net", "azure.com", "azureedge.net", "windows.net", "msn.com", "bing.com", "skype.com", "microsoftonline.com", "msftconnecttest.com", "outlook.com", "s-microsoft.com", "trafficmanager.net", "msauth.net", "sharepoint.com", "azurefd.net" },
             new[] { "Telegram", "telegram.org", "t.me", "telegram.me" },
             new[] { "Steam", "steampowered.com", "steamcontent.com", "steamserver.net", "steamstatic.com", "steamcommunity.com" },
             new[] { "Discord", "discord.com", "discord.gg", "discordapp.com", "discordapp.net", "discord.media" },
@@ -30,7 +47,7 @@ namespace TyhyiPK
             new[] { "Roblox", "roblox.com", "rbxcdn.com" },
             new[] { "Facebook", "facebook.com", "fbcdn.net", "facebook.net" }, new[] { "Instagram", "instagram.com", "cdninstagram.com" }, new[] { "WhatsApp", "whatsapp.com", "whatsapp.net" },
             new[] { "Viber", "viber.com" }, new[] { "TikTok", "tiktok.com", "tiktokcdn.com", "tiktokv.com" }, new[] { "Spotify", "spotify.com", "scdn.co", "spotifycdn.com" },
-            new[] { "Netflix", "netflix.com", "nflxvideo.net" }, new[] { "Twitch", "twitch.tv", "ttvnw.net" }, new[] { "GitHub", "github.com", "githubusercontent.com", "github.io" },
+            new[] { "Netflix", "netflix.com", "nflxvideo.net" }, new[] { "Twitch", "twitch.tv", "ttvnw.net" }, new[] { "GitHub", "github.com", "githubusercontent.com", "github.io", "githubapp.com" },
             new[] { "Tailscale", "tailscale.com", "tailscale.io", "ts.net" }, new[] { "NVIDIA", "nvidia.com", "geforce.com", "nvidiagrid.net" }, new[] { "AMD", "amd.com" }, new[] { "Lenovo", "lenovo.com", "lenovomm.com" },
             new[] { "Apple", "apple.com", "icloud.com", "aaplimg.com", "mzstatic.com" }, new[] { "Mozilla", "mozilla.org", "mozilla.com", "firefox.com", "mozilla.net" }, new[] { "Opera", "opera.com" },
             new[] { "Adobe", "adobe.com", "adobe.io", "typekit.net" }, new[] { "Dropbox", "dropbox.com", "dropboxapi.com" }, new[] { "Zoom", "zoom.us" }, new[] { "Battle.net", "battle.net", "blizzard.com" },
@@ -61,13 +78,12 @@ namespace TyhyiPK
         {
             string key = ip.ToString(), host;
             var b = ip.GetAddressBytes();
-            // Telegram з'єднується напряму, без DNS.
-            if (b.Length == 4 && (b[0] == 149 && b[1] == 154 && b[2] >= 160 && b[2] < 176 || b[0] == 91 && b[1] == 108)) return "Telegram";
             lock (known)
             {
-                if (!known.TryGetValue(key, out host)) { wanted.Add(key); return key; }
+                DateTime again;
+                if (!known.TryGetValue(key, out host) || host == "" && (!retry.TryGetValue(key, out again) || DateTime.UtcNow > again)) { wanted.Add(key); retry[key] = DateTime.UtcNow.AddSeconds(30); }
             }
-            return Brand(host) ?? key;
+            return Brand(host) ?? Range(b) ?? key;
         }
 
         // Дізнатися назви нових адрес (у фоновому потоці; до наступного оновлення списку вони вже будуть).

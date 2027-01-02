@@ -463,6 +463,15 @@ namespace TyhyiPK
             return m == 1 && h != 11 ? one : m >= 2 && m <= 4 && (h < 12 || h > 14) ? few : many;
         }
 
+        // Спершу відомі назви; адреси цифрами показуємо, лише коли більше нічого не відомо.
+        static string Remotes(List<string> all)
+        {
+            Func<string, bool> raw = x => { System.Net.IPAddress a; return System.Net.IPAddress.TryParse(x, out a); };
+            var names = all.Where(x => !raw(x)).ToList();
+            var show = names.Count > 0 ? names.Take(3).ToList() : all.Take(2).ToList();
+            return string.Join(", ", show) + (all.Count > show.Count ? " і ще " + (all.Count - show.Count) : "");
+        }
+
         void ShowNet(List<NetApp> list)
         {
             // Поки миша над списком, порядок рядків не міняємо, щоб кнопка не втекла з-під курсора.
@@ -478,7 +487,7 @@ namespace TyhyiPK
                 {
                     Title = a.Name.Equals("svchost", StringComparison.OrdinalIgnoreCase) ? "Служби Windows" : a.Name,
                     IconPath = a.Path,
-                    Sub = string.Join(", ", a.Remotes.OrderBy(x => char.IsDigit(x[0])).Take(3)) + (a.Remotes.Count > 3 ? " …" : "") + (unsigned && a.Path != null ? " · " + Sig.Describe(a.Publisher) : ""),
+                    Sub = Remotes(a.Remotes) + (unsigned && a.Path != null ? " · " + Sig.Describe(a.Publisher) : ""),
                     Right = a.Speed >= 10 * 1024 ? "↓ " + NetSpeed.Text(a.Speed) : a.Count + " " + Plural(a.Count, "з'єднання", "з'єднання", "з'єднань"),
                     RightColor = a.PoolPort ? Ui.Red : a.Speed >= 10 * 1024 ? Ui.Blue : (Color?)null,
                     Dot = a.PoolPort ? Ui.Red : unsigned && a.Path != null ? Ui.Orange : (Color?)null,
