@@ -6,5 +6,6 @@ namespace TyhyiPK { partial class MainForm {
   string o; Tool.Run(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell\\v1.0\\powershell.exe"),"-NoProfile -Command \"(Get-WinUserLanguageList | %{$_.LanguageTag+'='+($_.InputMethodTips -join '+')}) -join ' ; '; 'kb='+(Get-WinDefaultInputMethodOverride).InputMethodTip; 'ov='+(Get-WinUILanguageOverride); 'cult='+(Get-ItemProperty 'HKCU:\\Control Panel\\International').LocaleName\"",out o,60000); L(o.Trim()); }
  void Demo(){ var t=new Thread(()=>{ try{ Thread.Sleep(6000);
    L("cur="+WinLang.Current()+" can="+WinLang.CanDownload+" single="+WinLang.SingleLanguage); Invoke(new MethodInvoker(()=>ShowView(SecSettings,SubLang)));
-   Go("uk-UA"); Go("en-US"); Go("uk-UA");
+   Go("uk-UA"); Invoke(new MethodInvoker(OnLangShown)); L("reopen: "+St());
+ typeof(WinLang).GetField("session",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).SetValue(null,null); Invoke(new MethodInvoker(OnLangShown)); L("restart: cur="+WinLang.Current()+" "+St()); Go("en-US");
  }catch(Exception e){ L("ERR "+e); } L("DONE"); Environment.Exit(0); }); t.IsBackground=true; t.Start(); } } }

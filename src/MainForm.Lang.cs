@@ -80,7 +80,7 @@ namespace TyhyiPK
             lblLangState.Text = now ? "Ця мова вже ввімкнена."
                 : lang.Tag == next ? "Мова готова. Вийди з Windows і ввійди знову."
                 : have ? "Уже завантажена, увімкнеться за кілька секунд."
-                : WinLang.CanDownload ? "Програма завантажить її з серверів Microsoft. Це займе 5–15 хвилин, ПК можна користуватися."
+                : WinLang.CanDownload ? "Програма завантажить її з серверів Microsoft. Це займе 5–25 хвилин, ПК можна користуватися."
                 : "Ця Windows не дозволяє програмам завантажувати мови. Кнопка відкриє вікно Windows: натисни там «Додати мову», а потім повернись сюди.";
             btnLang.Text = busy ? "Зачекай…" : have ? "Увімкнути мову" : WinLang.CanDownload ? "Завантажити й увімкнути" : "Відкрити вікно Windows";
             btnLang.Enabled = !busy && !now && lang.Tag != next;

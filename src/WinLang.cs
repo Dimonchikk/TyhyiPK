@@ -41,8 +41,25 @@ namespace TyhyiPK
         static extern ushort GetUserDefaultUILanguage();
 
         // Мова, якою Windows говорить у цьому сеансі.
-        public static string Current()
+        // Після зміни Windows одразу називає нову мову, хоча вікна до наступного входу ще старі, тож запам'ятовуємо її на старті.
+        static string session;
+        public static string Current() { return session ?? (session = ReadSession()); }
+
+        static string Reg(RegistryKey root, string path, string name)
         {
+            try { using (var k = root.OpenSubKey(path)) { var v = k == null ? null : k.GetValue(name) as string[]; return v != null && v.Length > 0 && v[0] != "" ? v[0] : null; } }
+            catch { return null; }
+        }
+
+        static string ReadSession()
+        {
+            const string D = @"Control Panel\Desktop";
+            if (Reg(Registry.CurrentUser, D, "PreferredUILanguagesPending") != null)
+            {
+                // Мову вже змінили, але ще не виходили з Windows.
+                var l = Get(Reg(Registry.CurrentUser, D, "PreferredUILanguages") ?? Reg(Registry.CurrentUser, D + "\\MuiCached", "MachinePreferredUILanguages"));
+                if (l != null) return l.Tag;
+            }
             try { return new CultureInfo(GetUserDefaultUILanguage()).Name; }
             catch { return CultureInfo.InstalledUICulture.Name; }
         }
@@ -50,15 +67,8 @@ namespace TyhyiPK
         // Мова, яка ввімкнеться після наступного входу (null — без змін).
         public static string Pending()
         {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
-                {
-                    var v = k == null ? null : k.GetValue("PreferredUILanguagesPending") as string[];
-                    return v != null && v.Length > 0 && v[0] != "" && !string.Equals(v[0], Current(), StringComparison.OrdinalIgnoreCase) ? v[0] : null;
-                }
-            }
-            catch { return null; }
+            string v = Reg(Registry.CurrentUser, @"Control Panel\Desktop", "PreferredUILanguagesPending");
+            return v != null && !string.Equals(v, Current(), StringComparison.OrdinalIgnoreCase) ? v : null;
         }
 
         public static HashSet<string> Installed()
