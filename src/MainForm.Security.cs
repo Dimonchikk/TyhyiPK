@@ -426,12 +426,12 @@ namespace TyhyiPK
         }
 
         // ── Мережа ──
-        DateTime netAt = DateTime.MinValue;
+        DateTime netListAt = DateTime.MinValue;
         void RefreshNet()
         {
-            if (secBusyNet || (DateTime.UtcNow - netAt).TotalSeconds < 1.5) return;
+            if (secBusyNet || (DateTime.UtcNow - netListAt).TotalSeconds < 1.5) return;
             secBusyNet = true;
-            netAt = DateTime.UtcNow;
+            netListAt = DateTime.UtcNow;
             RunBg(() =>
             {
                 var apps = new Dictionary<string, NetApp>(StringComparer.OrdinalIgnoreCase);
@@ -777,7 +777,7 @@ namespace TyhyiPK
                 try { p.Kill(); }
                 catch (Exception ex) { MessageBox.Show("Не вдалося закрити: " + ex.Message, "Тихий ПК"); return; }
             }
-            if (list == lstNet) { netAt = DateTime.MinValue; RefreshNet(); }
+            if (list == lstNet) { netListAt = DateTime.MinValue; RefreshNet(); }
             else lstMiners.SetItems(lstMiners.Items.Where(i => i != it).ToList());
         }
     }
