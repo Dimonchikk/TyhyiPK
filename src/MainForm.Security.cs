@@ -128,14 +128,17 @@ namespace TyhyiPK
             // ── Мережа ──
             p = secPages[2] = Section(452);
             heroNet = Hero(p, "Перевіряю з'єднання…", "Дивлюся, які програми в інтернеті.", "net");
-            Note(p, "Програми, які зараз з'єднані з інтернетом. Червоним позначено з'єднання з портами майнінг-пулів, помаранчевим — програми без цифрового підпису.",
+            Note(p, "Червоним позначено зв'язок із майнінг-пулами, помаранчевим — програми без цифрового підпису. Наведи мишу на програму, щоб відкрити її файл або закрити.",
                 Ui.R(28, 80, 544, 40));
-            lstNet = SecList(p, Ui.R(24, 126, 552, 276), "Немає з'єднань з інтернетом");
+            lstNet = SecList(p, Ui.R(24, 126, 552, 322), "Немає з'єднань з інтернетом");
             lstNet.Icons = true;
             lstNet.EmptyIcon = "net";
-            SecBtn(p, "Оновити", Ui.R(24, 412, 130, 36), (s, e) => RefreshNet(), true);
-            SecBtn(p, "Показати файл", Ui.R(162, 412, 150, 36), (s, e) => ShowSelectedFile(lstNet), false);
-            SecBtn(p, "Закрити процес", Ui.R(320, 412, 160, 36), (s, e) => KillFromList(lstNet), false).Fore = () => Ui.Red;
+            lstNet.Actions = new[] { "Показати файл", "Закрити" };
+            lstNet.ActionClicked += a => { if (a == 0) ShowSelectedFile(lstNet); else KillFromList(lstNet); };
+            // Поки сторінка відкрита, список оновлюється сам.
+            var netTimer = new System.Windows.Forms.Timer { Interval = 3000 };
+            netTimer.Tick += (s, e) => { if (Visible && WindowState != FormWindowState.Minimized && svcPages != null && svcPages[2].Visible) RefreshNet(); };
+            netTimer.Start();
 
             // ── Автозапуск ──
             p = secPages[3] = Section(448);
@@ -423,10 +426,12 @@ namespace TyhyiPK
         }
 
         // ── Мережа ──
+        DateTime netListAt = DateTime.MinValue;
         void RefreshNet()
         {
-            if (secBusyNet) return;
+            if (secBusyNet || (DateTime.UtcNow - netListAt).TotalSeconds < 1.5) return;
             secBusyNet = true;
+            netListAt = DateTime.UtcNow;
             RunBg(() =>
             {
                 var apps = new Dictionary<string, NetApp>(StringComparer.OrdinalIgnoreCase);
@@ -440,13 +445,16 @@ namespace TyhyiPK
                     NetApp a;
                     if (!apps.TryGetValue(key, out a)) { a = new NetApp { Pid = c.Pid, Name = name, Path = path }; apps[key] = a; }
                     a.Count++;
+                    a.Speed += NetSpeed.Read(c);
                     var ip = c.Remote.IsIPv4MappedToIPv6 ? c.Remote.MapToIPv4() : c.Remote;
-                    string ep = (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[" + ip + "]" : ip.ToString()) + ":" + c.RemotePort;
-                    if (a.Remotes.Count < 3 && !a.Remotes.Contains(ep)) a.Remotes.Add(ep);
+                    string ep = NetNames.Of(ip);
+                    if (!a.Remotes.Contains(ep)) a.Remotes.Add(ep);
                     if (MinerWatch.PoolPorts.Contains(c.RemotePort)) a.PoolPort = true;
                 }
+                NetSpeed.EndRound();
+                NetNames.Learn();
                 foreach (var a in apps.Values) a.Publisher = Sig.Publisher(a.Path);
-                var list = apps.Values.OrderByDescending(a => a.PoolPort).ThenByDescending(a => a.Count).ToList();
+                var list = apps.Values.OrderByDescending(a => a.PoolPort).ThenByDescending(a => a.Count).ThenBy(a => a.Name).ToList();
                 Ui_(() => { secBusyNet = false; ShowNet(list); });
             });
         }
@@ -457,18 +465,33 @@ namespace TyhyiPK
             return m == 1 && h != 11 ? one : m >= 2 && m <= 4 && (h < 12 || h > 14) ? few : many;
         }
 
+        // Спершу відомі назви; адреси цифрами показуємо, лише коли більше нічого не відомо.
+        static string Remotes(List<string> all)
+        {
+            Func<string, bool> raw = x => { System.Net.IPAddress a; return System.Net.IPAddress.TryParse(x, out a); };
+            var names = all.Where(x => !raw(x)).ToList();
+            var show = names.Count > 0 ? names.Take(3).ToList() : all.Take(2).ToList();
+            return string.Join(", ", show) + (all.Count > show.Count ? " і ще " + (all.Count - show.Count) : "");
+        }
+
         void ShowNet(List<NetApp> list)
         {
+            // Поки миша над списком, порядок рядків не міняємо, щоб кнопка не втекла з-під курсора.
+            if (lstNet.Hovered)
+            {
+                var was = lstNet.Items.Select(i => i.Tag).ToList();
+                list = list.OrderBy(a => { int i = was.IndexOf(new KeyValuePair<int, string>(a.Pid, a.Path)); return i < 0 ? 9999 : i; }).ToList();
+            }
             var items = list.Select(a =>
             {
                 bool unsigned = a.Publisher == "" || a.Publisher == "!";
                 return new InfoItem
                 {
-                    Title = a.Name,
+                    Title = a.Name.Equals("svchost", StringComparison.OrdinalIgnoreCase) ? "Служби Windows" : a.Name,
                     IconPath = a.Path,
-                    Sub = string.Join(", ", a.Remotes) + (a.Count > a.Remotes.Count ? " …" : "") + (unsigned && a.Path != null ? " · " + Sig.Describe(a.Publisher) : ""),
-                    Right = a.Count + " " + Plural(a.Count, "з'єднання", "з'єднання", "з'єднань"),
-                    RightColor = a.PoolPort ? Ui.Red : (Color?)null,
+                    Sub = Remotes(a.Remotes) + (unsigned && a.Path != null ? " · " + Sig.Describe(a.Publisher) : ""),
+                    Right = a.Speed >= 10 * 1024 ? "↓ " + NetSpeed.Text(a.Speed) : a.Count + " " + Plural(a.Count, "з'єднання", "з'єднання", "з'єднань"),
+                    RightColor = a.PoolPort ? Ui.Red : a.Speed >= 10 * 1024 ? Ui.Blue : (Color?)null,
                     Dot = a.PoolPort ? Ui.Red : unsigned && a.Path != null ? Ui.Orange : (Color?)null,
                     Tag = new KeyValuePair<int, string>(a.Pid, a.Path),
                 };
@@ -754,7 +777,7 @@ namespace TyhyiPK
                 try { p.Kill(); }
                 catch (Exception ex) { MessageBox.Show("Не вдалося закрити: " + ex.Message, "Тихий ПК"); return; }
             }
-            if (list == lstNet) RefreshNet();
+            if (list == lstNet) { netListAt = DateTime.MinValue; RefreshNet(); }
             else lstMiners.SetItems(lstMiners.Items.Where(i => i != it).ToList());
         }
     }

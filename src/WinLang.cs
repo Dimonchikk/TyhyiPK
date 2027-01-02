@@ -114,7 +114,7 @@ namespace TyhyiPK
         // Команда завантаження мов є у Windows 11; у Windows 10 її зазвичай немає.
         public static bool CanDownload { get { return Directory.Exists(Path.Combine(PsDir, "Modules\\LanguagePackManagement")); } }
 
-        static string Script(string tag, bool install, string culture)
+        static string Script(string tag, bool install, string culture, string drop)
         {
             return string.Join("\n", new[]
             {
@@ -132,6 +132,9 @@ namespace TyhyiPK
                 // Друга мова — англійська: нею говоритимуть програми, які не знають вибраної.
                 "if($tag -notlike 'en*'){$e=@($old|?{$_.LanguageTag -like 'en*'});if($e.Count){$n.Add($e[0])}else{$e=New-WinUserLanguageList en-US;$n.Add($e[0])}}",
                 "foreach($l in $old){if(@($n|%{$_.LanguageTag}) -notcontains $l.LanguageTag){$n.Add($l)}}",
+                // Попередню мову, яку теж поставила програма, прибираємо разом із розкладкою.
+                drop != null ? "$x=" + Tags(drop) + ";$r=@($n|?{$x -notcontains $_.LanguageTag});$n.Clear();foreach($l in $r){$n.Add($l)}" : "",
+                "$tips=@($n|%{$_.InputMethodTips});if($kb -and $tips -notcontains $kb){$kb=@($n|?{$_.LanguageTag -like 'en*'})[0].InputMethodTips[0]}",
                 "Set-WinUserLanguageList $n -Force",
                 "if($kb){try{Set-WinDefaultInputMethodOverride -InputTip $kb}catch{}}",
                 "Set-WinUILanguageOverride $t",
@@ -193,14 +196,63 @@ namespace TyhyiPK
         }
 
         // Виконується у фоні. step: install → apply. Повертає null або текст помилки.
-        public static string Apply(string tag, bool install, string culture, Action<string> step)
+        public static string Apply(string tag, bool install, string culture, string drop, Action<string> step)
         {
-            if (Get(tag) == null || Get(tag).Tag != tag) return "Невідома мова.";
+            if (!Known(tag) || drop != null && !Known(drop)) return "Невідома мова.";
+            return RunSteps(Script(tag, install, culture, drop), step);
+        }
+
+        // Прибрати мову: розкладку, запис у списку мов і сам пакет.
+        public static string Remove(string tag, Action<string> step)
+        {
+            if (!Known(tag)) return "Невідома мова.";
+            return RunSteps(string.Join("\n", new[]
+            {
+                "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$t='" + tag + "'",
+                "function S($x){try{[Console]::Out.WriteLine($x);[Console]::Out.Flush()}catch{}}",
+                "try{",
+                "$o=Get-WinUserLanguageList;$x=" + Tags(tag) + ";$n=@($o|?{$x -notcontains $_.LanguageTag})",
+                "if($n.Count -and $n.Count -lt $o.Count){$k=New-WinUserLanguageList en-US;$k.Clear();foreach($l in $n){$k.Add($l)}",
+                "$d=Get-WinDefaultInputMethodOverride;$tips=@($n|%{$_.InputMethodTips});Set-WinUserLanguageList $k -Force",
+                "if($d -and $tips -notcontains $d.InputMethodTip -and $tips.Count){Set-WinDefaultInputMethodOverride -InputTip $tips[0]}",
+                "try{Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true}catch{}}",
+                "if((Get-Command Uninstall-Language -ErrorAction SilentlyContinue) -and (Get-InstalledLanguage $t)){Uninstall-Language $t|Out-Null}",
+                "S 'STEP done'",
+                "}catch{S('ERR '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.Exception.Message)));exit 1}",
+            }), step);
+        }
+
+        static bool Known(string tag) { return Get(tag) != null && Get(tag).Tag == tag; }
+
+        // Windows записує ту саму мову по-різному: ru-RU чи ru, zh-CN чи zh-Hans-CN.
+        static string[] Variants(string tag)
+        {
+            return tag == "zh-CN" ? new[] { tag, "zh-Hans-CN", "zh-Hans" } : tag == "zh-TW" ? new[] { tag, "zh-Hant-TW", "zh-Hant" }
+                : tag == "en-US" || tag == "en-GB" || tag == "pt-BR" || tag == "es-MX" || tag == "fr-CA" ? new[] { tag } : new[] { tag, tag.Split('-')[0] };
+        }
+        static string Tags(string tag) { return "@('" + string.Join("','", Variants(tag)) + "')"; }
+
+        // Чи є мова серед розкладок користувача.
+        public static bool InList(string tag)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\User Profile"))
+                {
+                    var v = k == null ? null : k.GetValue("Languages") as string[];
+                    return v != null && v.Any(x => Variants(tag).Contains(x, StringComparer.OrdinalIgnoreCase));
+                }
+            }
+            catch { return false; }
+        }
+
+        static string RunSteps(string script, Action<string> step)
+        {
             string err = null;
             bool done = false;
             try
             {
-                using (var p = Process.Start(PsInfo(Script(tag, install, culture))))
+                using (var p = Process.Start(PsInfo(script)))
                 {
                     string line;
                     while ((line = p.StandardOutput.ReadLine()) != null)
@@ -220,7 +272,7 @@ namespace TyhyiPK
         {
             if (All.Length != 43 || All.Select(l => l.Tag).Distinct().Count() != 43) return "мов " + All.Length;
             foreach (var l in All) if (string.IsNullOrEmpty(l.Name) || string.IsNullOrEmpty(l.Native) || Get(l.Tag) != l) return l.Tag;
-            if (Convert.ToBase64String(Encoding.Unicode.GetBytes(Script("sr-Latn-RS", true, "sr-Latn-RS"))).Length > 7800) return "задовга команда";
+            if (Convert.ToBase64String(Encoding.Unicode.GetBytes(Script("sr-Latn-RS", true, "sr-Latn-RS", "zh-CN"))).Length > 7800) return "задовга команда";
             if (Progress(0, 0, false) != 0 || Progress(5000, 99999, false) > 0.951 || Progress(300, 300, false) <= Progress(200, 200, false)) return "хід завантаження";
             return Get("de-AT").Tag == "de-DE" ? null : "de-AT";
         }

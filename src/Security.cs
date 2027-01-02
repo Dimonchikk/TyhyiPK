@@ -440,6 +440,7 @@ namespace TyhyiPK
         public int Pid;
         public IPAddress Remote;
         public int RemotePort, State;
+        public byte[] Row;      // рядок у форматі MIB_TCPROW / MIB_TCP6ROW — для лічильників швидкості
     }
 
     static class Net
@@ -472,6 +473,8 @@ namespace TyhyiPK
                         c.Remote = new IPAddress((uint)Marshal.ReadInt32(row + 12) & 0xFFFFFFFFL);
                         c.RemotePort = Port(Marshal.ReadInt32(row + 16));
                         c.Pid = Marshal.ReadInt32(row + 20);
+                        c.Row = new byte[20];
+                        Marshal.Copy(row, c.Row, 0, 20);
                         row += 24;
                     }
                     else
@@ -482,6 +485,9 @@ namespace TyhyiPK
                         c.RemotePort = Port(Marshal.ReadInt32(row + 44));
                         c.State = Marshal.ReadInt32(row + 48);
                         c.Pid = Marshal.ReadInt32(row + 52);
+                        c.Row = new byte[52];
+                        Marshal.Copy(row + 48, c.Row, 0, 4);      // у MIB_TCP6ROW стан стоїть першим
+                        Marshal.Copy(row, c.Row, 4, 48);
                         row += 56;
                     }
                     list.Add(c);
@@ -519,6 +525,7 @@ namespace TyhyiPK
     class NetApp
     {
         public int Pid, Count;
+        public double Speed;    // байтів за секунду, отримано
         public string Name, Path, Publisher;
         public List<string> Remotes = new List<string>();
         public bool PoolPort;
