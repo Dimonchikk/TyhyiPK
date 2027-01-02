@@ -895,6 +895,28 @@ namespace TyhyiPK
         public bool EmptyGood;   // порожній список — це добре (зелена галочка)
         public string EmptyIcon;  // значок для порожнього списку (сірий)
         public event EventHandler SelectionChanged, CheckChanged;
+        // Дії прямо в рядку: з'являються праворуч, коли на рядок навели мишу або вибрали його.
+        public string[] Actions;
+        public event Action<int> ActionClicked;
+        public bool Hovered { get { return hover >= 0; } }
+        int hoverAct = -1;
+
+        Rectangle ActRect(int a, int i)
+        {
+            int right = Width - Ui.S(10);
+            for (int k = Actions.Length - 1; k >= a; k--)
+            {
+                int w = TextRenderer.MeasureText(Actions[k], Ui.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Ui.S(24);
+                if (k == a) return new Rectangle(right - w, (i - scroll) * RowH + (RowH - Ui.S(26)) / 2, w, Ui.S(26));
+                right -= w + Ui.S(6);
+            }
+            return Rectangle.Empty;
+        }
+        int ActAt(Point p, int i)
+        {
+            if (Actions != null && i >= 0) for (int a = 0; a < Actions.Length; a++) if (ActRect(a, i).Contains(p)) return a;
+            return -1;
+        }
 
         int RowH { get { return Ui.S(46); } }
         int VisibleRows { get { return Math.Max(1, Height / RowH); } }
@@ -1010,7 +1032,8 @@ namespace TyhyiPK
                         using (var b = new SolidBrush(it.Dot.Value)) g.FillEllipse(b, x, y + RowH / 2f - d / 2f, d, d);
                         x += d + Ui.S(8);
                     }
-                    int rightW = string.IsNullOrEmpty(it.Right) ? 0 : TextRenderer.MeasureText(g, it.Right, Ui.BodySemi, Size.Empty, TextFormatFlags.NoPadding).Width + Ui.S(6);
+                    bool acts = Actions != null && (i == hover || sel && hover < 0);
+                    int rightW = acts ? Width - pad - ActRect(0, i).X : string.IsNullOrEmpty(it.Right) ? 0 : TextRenderer.MeasureText(g, it.Right, Ui.BodySemi, Size.Empty, TextFormatFlags.NoPadding).Width + Ui.S(6);
                     int w = Width - x - pad - rightW - Ui.S(6);
                     int tw = w;
                     if (!string.IsNullOrEmpty(it.Badge))
@@ -1023,7 +1046,15 @@ namespace TyhyiPK
                     }
                     Ui.Text(g, it.Title, Ui.BodySemi, new Rectangle(x, y + Ui.S(5), tw, Ui.S(20)), Ui.Ink, Ui.Left);
                     Ui.Text(g, it.Sub, Ui.Small, new Rectangle(x, y + Ui.S(25), w, Ui.S(17)), Ui.Ink2, Ui.Left);
-                    if (rightW > 0)
+                    if (acts)
+                        for (int a = 0; a < Actions.Length; a++)
+                        {
+                            var ar = ActRect(a, i);
+                            bool last = a == Actions.Length - 1, hot = i == hover && a == hoverAct;
+                            Ui.FillRound(g, ar, ar.Height / 2f, last ? Color.FromArgb(hot ? 90 : 45, Ui.Red) : Color.FromArgb(hot ? 90 : 45, Ui.Blue));
+                            Ui.Text(g, Actions[a], Ui.Small, ar, last ? Ui.Red : Ui.Blue, Ui.Center);
+                        }
+                    else if (rightW > 0)
                         Ui.Text(g, it.Right, Ui.BodySemi, new Rectangle(Width - pad - rightW, y, rightW, RowH), it.RightColor ?? Ui.Ink2, Ui.Right);
                     bool nextSel = i + 1 == Selected;
                     if (i < items.Count - 1 && !sel && !nextSel && i != hover && i + 1 != hover)
@@ -1056,7 +1087,8 @@ namespace TyhyiPK
         protected override void OnMouseMove(MouseEventArgs e)
         {
             int h = HitTest(e.Location);
-            if (h != hover) { hover = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            int ha = ActAt(e.Location, h);
+            if (h != hover || ha != hoverAct) { hover = h; hoverAct = ha; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
             base.OnMouseMove(e);
         }
 
@@ -1075,6 +1107,8 @@ namespace TyhyiPK
             }
             Invalidate();
             if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
+            int act = e.Button == MouseButtons.Left ? ActAt(e.Location, i) : -1;
+            if (act >= 0 && ActionClicked != null) ActionClicked(act);
         }
     }
 

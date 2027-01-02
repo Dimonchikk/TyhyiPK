@@ -23,6 +23,7 @@ namespace TyhyiPK
         System.Windows.Forms.Timer langTimer;
         MeterBar barLang;
         double langMb, langFrac;
+        bool langOutRemoves;    // друга кнопка: прибрати мову чи перезавантажити
         DateTime langMbAt;      // коли востаннє щось довантажилося
 
         void BuildLang()
@@ -36,7 +37,7 @@ namespace TyhyiPK
             tgLangFmt = NewToggle(p, 91);
             tgLangFmt.Checked = true;
             btnLang = SecBtn(p, "", Ui.R(40, 136, 250, 36), (s, e) => LangApply(), true);
-            btnLangOut = SecBtn(p, "Перезавантажити ПК", Ui.R(300, 136, 260, 36), (s, e) => LangSignOut(), false);
+            btnLangOut = SecBtn(p, "Перезавантажити ПК", Ui.R(300, 136, 260, 36), (s, e) => { if (langOutRemoves) LangRemove(); else LangSignOut(); }, false);
             btnLang.OnBg = btnLangOut.OnBg = false;
             barLang = new MeterBar { Bounds = Ui.R(40, 134, 520, 42), Visible = false };
             p.Controls.Add(barLang);
@@ -67,11 +68,11 @@ namespace TyhyiPK
             var have = WinLang.Installed();
             lstLang.SetItems(WinLang.All
                 .Where(l => q == "" || (l.Name + " " + l.Native + " " + l.Tag).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0)
-                .OrderByDescending(l => l.Tag == cur).ThenByDescending(l => have.Contains(l.Tag))
+                .OrderByDescending(l => l.Tag == cur).ThenByDescending(l => have.Contains(l.Tag) || WinLang.InList(l.Tag))
                 .Select(l => new InfoItem
                 {
                     Title = l.Name, Sub = l.Native, Tag = l,
-                    Right = l.Tag == cur ? "зараз" : l.Tag == next ? "після перезавантаження" : have.Contains(l.Tag) ? "завантажена" : "",
+                    Right = l.Tag == cur ? "зараз" : l.Tag == next ? "після перезавантаження" : have.Contains(l.Tag) ? "завантажена" : WinLang.InList(l.Tag) ? "лише розкладка" : "",
                     RightColor = l.Tag == cur ? Ui.Green : l.Tag == next ? Ui.Orange : (System.Drawing.Color?)null,
                 }).ToList());
             if (lstLang.Selected < 0) { lstLang.Selected = lstLang.Items.FindIndex(i => i.Tag == lang); lstLang.Invalidate(); }
@@ -92,7 +93,10 @@ namespace TyhyiPK
             btnLang.Enabled = !busy && (now ? WinLang.CanDownload : lang.Tag != next);
             btnLang.Visible = !busy;
             barLang.Visible = busy;
-            btnLangOut.Visible = (next != null || langDone) && !busy;
+            bool restart = next != null || langDone;
+            langOutRemoves = !restart && LangCanRemove(lang);
+            btnLangOut.Text = langOutRemoves ? "Прибрати мову" : "Перезавантажити ПК";
+            btnLangOut.Visible = (restart || langOutRemoves) && !busy;
             ShowLangHero();
         }
 
@@ -102,11 +106,11 @@ namespace TyhyiPK
             if (langBusy != null)
             {
                 int sec = (int)(DateTime.UtcNow - langFrom).TotalSeconds;
-                bool apply = langStep == "apply", loading = (DateTime.UtcNow - langMbAt).TotalSeconds < 20;
+                bool apply = langStep == "apply", remove = langStep == "remove", loading = (DateTime.UtcNow - langMbAt).TotalSeconds < 20;
                 langFrac = Math.Max(langFrac, WinLang.Progress(langMb, sec, apply));
-                barLang.Set((apply ? "Вмикаю" : loading ? "Завантажую" : langMb > 0 ? "Встановлюю" : "Готую завантаження") + " · минуло " + sec / 60 + " хв " + (sec % 60).ToString("00") + " с",
+                barLang.Set((remove ? "Прибираю" : apply ? "Вмикаю" : loading ? "Завантажую" : langMb > 0 ? "Встановлюю" : "Готую завантаження") + " · минуло " + sec / 60 + " хв " + (sec % 60).ToString("00") + " с",
                     (langMb > 0 ? Math.Round(langMb) + " МБ · " : "") + "≈ " + Math.Round(langFrac * 100) + "%", (float)langFrac, Ui.Blue);
-                heroLang.Set(langStep == "apply" ? "Вмикаю мову…" : "Завантажую: " + WinLang.NameOf(langBusy) + ".",
+                heroLang.Set(langStep == "remove" ? "Прибираю: " + WinLang.NameOf(langBusy) + "." : langStep == "apply" ? "Вмикаю мову…" : "Завантажую: " + WinLang.NameOf(langBusy) + ".",
                     "Вікно можна згорнути й користуватися ПК. Тільки не вимикай його.", "net", Ui.Blue);
             }
             else if (langErr != null) heroLang.Set("Мову не змінено.", langErr, "warn", Ui.Orange);
@@ -131,6 +135,8 @@ namespace TyhyiPK
             if (Settings.Get("LangOld", "") == "" && tag != cur) { Settings.Set("LangOld", cur); Settings.Set("LangOldFmt", System.Globalization.CultureInfo.CurrentCulture.Name); }
             string fmt = !tgLangFmt.Checked ? null : tag == Settings.Get("LangOld", "") ? Settings.Get("LangOldFmt", tag) : tag;
             bool quick = LangQuick(tag, have);
+            // Прибираємо мову, з якої йдемо, крім тієї, з якою Windows була від початку: нею може набиратися пароль.
+            string from = WinLang.Pending() ?? cur, drop = from != tag && from != Settings.Get("LangOld", "") && !from.StartsWith("en") && WinLang.Get(from) != null && WinLang.Get(from).Tag == from ? from : null;
             langBusy = tag; langErr = null; langDone = false; langStep = quick ? "apply" : "install"; langFrom = DateTime.UtcNow;
             langMb = langFrac = 0; langMbAt = DateTime.MinValue;
             langTimer.Start();
@@ -138,15 +144,54 @@ namespace TyhyiPK
             ShowLang();
             RunBg(() =>
             {
-                string err = WinLang.Apply(tag, !quick, fmt, st => langStep = st);
+                string err = WinLang.Apply(tag, !quick, fmt, drop, st => langStep = st);
                 Ui_(() =>
                 {
                     langTimer.Stop();
                     langBusy = null;
                     langDone = err == null;
+                    if (err == null) Settings.Set("LangDrop", drop ?? "");      // сам пакет приберемо після перезавантаження: зараз ним ще говорять вікна
                     langErr = err == null ? null : quick ? "Windows відповіла: " + err : "Перевір інтернет і чи працює Windows Update, тоді спробуй ще раз. Windows відповіла: " + err;
                     FillLangs(); ShowLang();
                     if (!Visible) tray.ShowBalloonTip(5000, "Тихий ПК", err == null ? "Мова готова. Перезавантаж ПК." : "Мову змінити не вдалося.", err == null ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                });
+            });
+        }
+
+        // Після перезавантаження: прибрати пакет мови, з якої пішли.
+        void LangCleanup()
+        {
+            string drop = Settings.Get("LangDrop", "");
+            if (drop == "" || !Program.IsAdmin || drop == WinLang.Current() || WinLang.Pending() != null || langBusy != null) return;
+            Settings.Set("LangDrop", "");
+            RunBg(() => { WinLang.Remove(drop, st => { }); Ui_(() => { if (curPage == langView) OnLangShown(); }); });
+        }
+
+        bool LangCanRemove(LangDef l)
+        {
+            return l.Tag != WinLang.Current() && l.Tag != WinLang.Pending() && WinLang.Pending() == null && !langDone && (WinLang.Installed().Contains(l.Tag) || WinLang.InList(l.Tag));
+        }
+
+        void LangRemove()
+        {
+            if (langBusy != null || lang == null || !LangCanRemove(lang)) return;
+            if (!Program.IsAdmin) { langErr = "Потрібні права адміністратора: закрий програму й запусти її від імені адміністратора."; ShowLang(); return; }
+            if (MessageBox.Show(this, "Прибрати мову «" + lang.Name + "» разом із її розкладкою?" + (lang.Tag == Settings.Get("LangOld", "") ? "\n\nЦе мова, з якою Windows була від початку. Якщо пароль на вході набираєш цією розкладкою, краще лиши її." : ""),
+                "Тихий ПК", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            string tag = lang.Tag;
+            langBusy = tag; langErr = null; langStep = "remove"; langFrom = DateTime.UtcNow; langMb = langFrac = 0;
+            langTimer.Start();
+            ShowLang();
+            RunBg(() =>
+            {
+                string err = WinLang.Remove(tag, st => { });
+                Ui_(() =>
+                {
+                    langTimer.Stop();
+                    langBusy = null;
+                    langErr = err == null ? null : "Windows відповіла: " + err;
+                    FillLangs(); ShowLang();
+                    if (err == null) heroLang.Set("Прибрано: " + WinLang.NameOf(tag) + ".", "Її розкладки в списку клавіатур більше немає.", "check", Ui.Green);
                 });
             });
         }

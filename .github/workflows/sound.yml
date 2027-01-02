@@ -10,11 +10,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm]
+        part: [fast, slow]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
+        env:
+          PART: ${{ matrix.part }}
         run: |
           $ErrorActionPreference="Continue"; $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           cd src

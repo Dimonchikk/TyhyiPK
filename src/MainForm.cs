@@ -521,6 +521,9 @@ namespace TyhyiPK
             procTimer.Start();
             autoTimer.Start();
             EvaluateAuto();
+            var langT = new System.Windows.Forms.Timer { Interval = 60000 };
+            langT.Tick += (s, e) => { langT.Dispose(); LangCleanup(); };
+            langT.Start();
 #if LINUXTEST
             Demo();
 #endif
