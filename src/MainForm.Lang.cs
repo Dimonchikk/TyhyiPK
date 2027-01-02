@@ -21,6 +21,9 @@ namespace TyhyiPK
         DateTime langFrom;
         bool langDone;      // щойно поставили: потрібне перезавантаження, навіть якщо мова та сама
         System.Windows.Forms.Timer langTimer;
+        MeterBar barLang;
+        double langMb, langFrac;
+        DateTime langMbAt;      // коли востаннє щось довантажилося
 
         void BuildLang()
         {
@@ -35,6 +38,8 @@ namespace TyhyiPK
             btnLang = SecBtn(p, "", Ui.R(40, 136, 250, 36), (s, e) => LangApply(), true);
             btnLangOut = SecBtn(p, "Перезавантажити ПК", Ui.R(300, 136, 260, 36), (s, e) => LangSignOut(), false);
             btnLang.OnBg = btnLangOut.OnBg = false;
+            barLang = new MeterBar { Bounds = Ui.R(40, 134, 520, 42), Visible = false };
+            p.Controls.Add(barLang);
 
             p.SetCaption("lng", Ui.R(40, 202, 520, 18), "Мови|усі, на які Windows перекладено повністю");
             findLang = new SearchBox("Знайти мову…") { Bounds = Ui.R(24, 226, 552, 38) };
@@ -85,6 +90,8 @@ namespace TyhyiPK
                 : "Ця Windows не дозволяє програмам завантажувати мови. Кнопка відкриє вікно Windows: натисни там «Додати мову», а потім повернись сюди.";
             btnLang.Text = busy ? "Зачекай…" : now && WinLang.CanDownload ? "Довантажити повністю" : quick ? "Увімкнути мову" : WinLang.CanDownload ? "Завантажити й увімкнути" : "Відкрити вікно Windows";
             btnLang.Enabled = !busy && (now ? WinLang.CanDownload : lang.Tag != next);
+            btnLang.Visible = !busy;
+            barLang.Visible = busy;
             btnLangOut.Visible = (next != null || langDone) && !busy;
             ShowLangHero();
         }
@@ -95,8 +102,12 @@ namespace TyhyiPK
             if (langBusy != null)
             {
                 int sec = (int)(DateTime.UtcNow - langFrom).TotalSeconds;
+                bool apply = langStep == "apply", loading = (DateTime.UtcNow - langMbAt).TotalSeconds < 20;
+                langFrac = Math.Max(langFrac, WinLang.Progress(langMb, sec, apply));
+                barLang.Set((apply ? "Вмикаю" : loading ? "Завантажую" : langMb > 0 ? "Встановлюю" : "Готую завантаження") + " · минуло " + sec / 60 + " хв " + (sec % 60).ToString("00") + " с",
+                    (langMb > 0 ? Math.Round(langMb) + " МБ · " : "") + "≈ " + Math.Round(langFrac * 100) + "%", (float)langFrac, Ui.Blue);
                 heroLang.Set(langStep == "apply" ? "Вмикаю мову…" : "Завантажую: " + WinLang.NameOf(langBusy) + ".",
-                    "Минуло " + sec / 60 + " хв " + (sec % 60).ToString("00") + " с. Не вимикай ПК, вікно можна згорнути.", "net", Ui.Blue);
+                    "Вікно можна згорнути й користуватися ПК. Тільки не вимикай його.", "net", Ui.Blue);
             }
             else if (langErr != null) heroLang.Set("Мову не змінено.", langErr, "warn", Ui.Orange);
             else if (next != null) heroLang.Set("Майже все: " + WinLang.NameOf(next) + ".", "Лишилося перезавантажити ПК. Просто вийти з Windows замало.", "check", Ui.Green);
@@ -121,7 +132,9 @@ namespace TyhyiPK
             string fmt = !tgLangFmt.Checked ? null : tag == Settings.Get("LangOld", "") ? Settings.Get("LangOldFmt", tag) : tag;
             bool quick = LangQuick(tag, have);
             langBusy = tag; langErr = null; langDone = false; langStep = quick ? "apply" : "install"; langFrom = DateTime.UtcNow;
+            langMb = langFrac = 0; langMbAt = DateTime.MinValue;
             langTimer.Start();
+            if (!quick) RunBg(() => WinLang.Watch(() => langBusy != null, v => Ui_(() => { if (v > langMb) { langMb = v; langMbAt = DateTime.UtcNow; } })));
             ShowLang();
             RunBg(() =>
             {

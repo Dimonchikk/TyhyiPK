@@ -129,7 +129,9 @@ namespace TyhyiPK
                 "S 'STEP apply'",
                 "$n=New-WinUserLanguageList $t;$tag=$n[0].LanguageTag",
                 "$h=@($old|?{$_.LanguageTag -eq $tag});if($h.Count){$n.Clear();$n.Add($h[0])}",
-                "foreach($l in $old){if($l.LanguageTag -ne $tag){$n.Add($l)}}",
+                // Друга мова — англійська: нею говоритимуть програми, які не знають вибраної.
+                "if($tag -notlike 'en*'){$e=@($old|?{$_.LanguageTag -like 'en*'});if($e.Count){$n.Add($e[0])}else{$e=New-WinUserLanguageList en-US;$n.Add($e[0])}}",
+                "foreach($l in $old){if(@($n|%{$_.LanguageTag}) -notcontains $l.LanguageTag){$n.Add($l)}}",
                 "Set-WinUserLanguageList $n -Force",
                 "if($kb){try{Set-WinDefaultInputMethodOverride -InputTip $kb}catch{}}",
                 "Set-WinUILanguageOverride $t",
@@ -145,6 +147,51 @@ namespace TyhyiPK
             }.Where(x => x != ""));
         }
 
+        static ProcessStartInfo PsInfo(string script)
+        {
+            string exe = Path.Combine(PsDir, "powershell.exe"),
+                args = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+            // На ПК з ARM ця програма працює через емуляцію, а модуль мов вантажиться лише в «рідний» PowerShell.
+            if (IsArm) { args = "/d /c start \"\" /b /wait /machine arm64 \"" + exe + "\" " + args; exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"); }
+            return new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        }
+
+        // Скільки мегабайтів Windows уже завантажила. Відсотків вона не повідомляє, тож питаємо службу доставки оновлень.
+        // Спостерігач сам зупиняється, коли running стає false або коли закрилася програма.
+        public static void Watch(Func<bool> running, Action<double> mb)
+        {
+            string script = string.Join("\n", new[]
+            {
+                "$ErrorActionPreference='SilentlyContinue';$b=@{};$m=@{};$first=$true;$me=" + Process.GetCurrentProcess().Id,
+                "while(Get-Process -Id $me){",
+                "foreach($d in @(Get-DeliveryOptimizationStatus)){$k=[string]$d.FileId;$v=[double]$d.TotalBytesDownloaded;if($k){if(-not $b.ContainsKey($k)){$b[$k]=$(if($first){$v}else{0});$m[$k]=$v};if($v -gt $m[$k]){$m[$k]=$v}}}",
+                "$first=$false;$s=0;foreach($k in $m.Keys){$s+=$m[$k]-$b[$k]}",
+                "[Console]::Out.WriteLine('MB '+[string][long]($s/1MB));[Console]::Out.Flush();Start-Sleep 3}",
+            });
+            try
+            {
+                using (var p = Process.Start(PsInfo(script)))
+                {
+                    string line;
+                    while (running() && (line = p.StandardOutput.ReadLine()) != null)
+                    {
+                        long v;
+                        if (line.StartsWith("MB ") && long.TryParse(line.Substring(3), out v)) mb(v);
+                    }
+                    try { if (!p.HasExited) Tool.Run(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe"), "/t /f /pid " + p.Id, out line, 5000); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        // Приблизна частка: половина — за завантаженим (повний пакет близько 650 МБ), половина — за часом. До кінця не доходить, доки Windows не скаже «готово».
+        public static double Progress(double mb, double sec, bool apply)
+        {
+            if (apply) return 0.97;
+            double time = 1 - Math.Exp(-sec / 480), load = mb > 0 ? Math.Min(1, mb / 650) : time;
+            return Math.Min(0.95, 0.5 * load + 0.5 * time);
+        }
+
         // Виконується у фоні. step: install → apply. Повертає null або текст помилки.
         public static string Apply(string tag, bool install, string culture, Action<string> step)
         {
@@ -153,13 +200,7 @@ namespace TyhyiPK
             bool done = false;
             try
             {
-                string exe = Path.Combine(PsDir, "powershell.exe"),
-                    args = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(tag, install, culture)));
-                // На ПК з ARM ця програма працює через емуляцію, а модуль мов вантажиться лише в «рідний» PowerShell.
-                if (IsArm) { args = "/d /c start \"\" /b /wait /machine arm64 \"" + exe + "\" " + args; exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"); }
-                var psi = new ProcessStartInfo(exe, args)
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
-                using (var p = Process.Start(psi))
+                using (var p = Process.Start(PsInfo(Script(tag, install, culture))))
                 {
                     string line;
                     while ((line = p.StandardOutput.ReadLine()) != null)
@@ -180,6 +221,7 @@ namespace TyhyiPK
             if (All.Length != 43 || All.Select(l => l.Tag).Distinct().Count() != 43) return "мов " + All.Length;
             foreach (var l in All) if (string.IsNullOrEmpty(l.Name) || string.IsNullOrEmpty(l.Native) || Get(l.Tag) != l) return l.Tag;
             if (Convert.ToBase64String(Encoding.Unicode.GetBytes(Script("sr-Latn-RS", true, "sr-Latn-RS"))).Length > 7800) return "задовга команда";
+            if (Progress(0, 0, false) != 0 || Progress(5000, 99999, false) > 0.951 || Progress(300, 300, false) <= Progress(200, 200, false)) return "хід завантаження";
             return Get("de-AT").Tag == "de-DE" ? null : "de-AT";
         }
     }

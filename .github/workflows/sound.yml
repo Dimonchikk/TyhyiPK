@@ -1,4 +1,4 @@
-name: Хід завантаження мови
+name: Перевірка мов у програмі
 on:
   push:
     branches: [sound-test]
@@ -9,19 +9,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-2025]
+        os: [windows-11-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
+      - uses: actions/checkout@v4
       - shell: powershell
         run: |
-          $ps=[PowerShell]::Create(); [void]$ps.AddScript("Install-Language uk-UA -CopyToSettings"); $h=$ps.BeginInvoke(); $t0=Get-Date
-          function Sz($p){ [math]::Round(((gci $p -Recurse -Force -File -ea 0 | measure Length -Sum).Sum)/1MB,1) }
-          function Net { [math]::Round((([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()|?{$_.NetworkInterfaceType -ne 'Loopback'}|%{$_.GetIPv4Statistics().BytesReceived}|measure -Sum).Sum)/1MB,1) }
-          $n0=Net; $s0=Sz C:\Windows\SoftwareDistribution\Download
-          while(-not $h.IsCompleted){
-            $pr=($ps.Streams.Progress|select -Last 1); $do=(Get-DeliveryOptimizationStatus -ea 0|%{"$($_.FileId.Substring(0,[math]::Min(12,$_.FileId.Length))):$([math]::Round($_.TotalBytesDownloaded/1MB,1))/$([math]::Round($_.FileSize/1MB,1)):$($_.Status)"}) -join ','
-            "P {0,4}s net={1} sd={2} prog={3}|{4}|{5} do={6} key={7} tiw={8}" -f [int]((Get-Date)-$t0).TotalSeconds,((Net)-$n0),((Sz C:\Windows\SoftwareDistribution\Download)-$s0),$pr.Activity,$pr.StatusDescription,$pr.PercentComplete,$do,(Test-Path HKLM:\SYSTEM\CurrentControlSet\Control\MUI\UILanguages\uk-UA),[bool](gps TiWorker -ea 0)
-            sleep 12 }
-          "P end net=$((Net)-$n0) $([int]((Get-Date)-$t0).TotalSeconds)s"; "P all: "+(($ps.Streams.Progress|%{"$($_.StatusDescription)/$($_.PercentComplete)"}|select -Unique) -join ' ; ')
-          exit 0
+          $ErrorActionPreference="Continue"; $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          cd src
+          & $csc /nologo /codepage:65001 /target:winexe /define:LINUXTEST /out:T.exe /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Xml.dll (Get-ChildItem *.cs | % Name) | Select-String error
+          $env:GLOG="$env:TEMP\g.txt"; $env:FSMI="$env:TEMP\smi.cmd"
+          Set-Content $env:FSMI -Encoding ascii -Value @('@echo off','echo %* >> "%TEMP%\smi.log"','echo %* | findstr /C:"power.default" >nul && echo 160.00, 100.00, 180.00, 150.00, 90.00, 70, FAKE GPU','echo %* | findstr /C:"clocks.max" >nul && echo 2500','exit /b 0')
+          $p=Start-Process .\T.exe -ArgumentList '/light' -PassThru
+          $p.WaitForExit(2700000) | Out-Null
+          Get-Content $env:GLOG -Encoding UTF8
+          $o="$env:TEMP\n0.txt"; Start-Process .\T.exe -ArgumentList '/noisetest',$o -Wait; Get-Content $o -Encoding UTF8
