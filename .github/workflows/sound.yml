@@ -1,4 +1,4 @@
-name: Перевірка списку мов
+name: Хід завантаження мови
 on:
   push:
     branches: [sound-test]
@@ -6,16 +6,22 @@ permissions:
   contents: read
 jobs:
   win:
-    runs-on: windows-11-arm
-    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - shell: powershell
         run: |
-          foreach($case in @('de-DE','en-US'),@('de-DE'),@('uk','de-DE')){ $o=New-WinUserLanguageList $case[0]; if($case.Count -gt 1){$o.Add((New-WinUserLanguageList $case[1])[0])}; Set-WinUserLanguageList $o -Force
-          $t='uk-UA'; $old=Get-WinUserLanguageList
-          $n=New-WinUserLanguageList $t;$tag=$n[0].LanguageTag
-          $h=@($old|?{$_.LanguageTag -eq $tag});if($h.Count){$n.Clear();$n.Add($h[0])}
-          if($tag -notlike 'en*'){$e=@($old|?{$_.LanguageTag -like 'en*'});if($e.Count){$n.Add($e[0])}else{$e=New-WinUserLanguageList en-US;$n.Add($e[0])}}
-          foreach($l in $old){if(@($n|%{$_.LanguageTag}) -notcontains $l.LanguageTag){$n.Add($l)}}
-          Set-WinUserLanguageList $n -Force
-          'RES ' + ($case -join ',') + ' -> ' + ((Get-WinUserLanguageList | %{$_.LanguageTag+'='+($_.InputMethodTips -join '+')}) -join ' ; ') }
+          $ps=[PowerShell]::Create(); [void]$ps.AddScript("Install-Language uk-UA -CopyToSettings"); $h=$ps.BeginInvoke(); $t0=Get-Date
+          function Sz($p){ [math]::Round(((gci $p -Recurse -Force -File -ea 0 | measure Length -Sum).Sum)/1MB,1) }
+          function Net { [math]::Round((([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()|?{$_.NetworkInterfaceType -ne 'Loopback'}|%{$_.GetIPv4Statistics().BytesReceived}|measure -Sum).Sum)/1MB,1) }
+          $n0=Net; $s0=Sz C:\Windows\SoftwareDistribution\Download
+          while(-not $h.IsCompleted){
+            $pr=($ps.Streams.Progress|select -Last 1); $do=(Get-DeliveryOptimizationStatus -ea 0|%{"$($_.FileId.Substring(0,[math]::Min(12,$_.FileId.Length))):$([math]::Round($_.TotalBytesDownloaded/1MB,1))/$([math]::Round($_.FileSize/1MB,1)):$($_.Status)"}) -join ','
+            "P {0,4}s net={1} sd={2} prog={3}|{4}|{5} do={6} key={7} tiw={8}" -f [int]((Get-Date)-$t0).TotalSeconds,((Net)-$n0),((Sz C:\Windows\SoftwareDistribution\Download)-$s0),$pr.Activity,$pr.StatusDescription,$pr.PercentComplete,$do,(Test-Path HKLM:\SYSTEM\CurrentControlSet\Control\MUI\UILanguages\uk-UA),[bool](gps TiWorker -ea 0)
+            sleep 12 }
+          "P end net=$((Net)-$n0) $([int]((Get-Date)-$t0).TotalSeconds)s"; "P all: "+(($ps.Streams.Progress|%{"$($_.StatusDescription)/$($_.PercentComplete)"}|select -Unique) -join ' ; ')
+          exit 0
