@@ -1051,8 +1051,8 @@ namespace TyhyiPK
                         {
                             var ar = ActRect(a, i);
                             bool last = a == Actions.Length - 1, hot = i == hover && a == hoverAct;
-                            Ui.FillRound(g, ar, ar.Height / 2f, last ? Color.FromArgb(hot ? 90 : 45, Ui.Red) : Color.FromArgb(hot ? 90 : 45, Ui.Blue));
-                            Ui.Text(g, Actions[a], Ui.Small, ar, last ? Ui.Red : Ui.Blue, Ui.Center);
+                            Ui.FillRound(g, ar, ar.Height / 2f, Color.FromArgb(Ui.Glass ? (hot ? 255 : 190) : hot ? 90 : 45, last ? Ui.Red : Ui.Blue));
+                            Ui.Text(g, Actions[a], Ui.Small, ar, Ui.Glass ? Color.White : last ? Ui.Red : Ui.Blue, Ui.Center);
                         }
                     else if (rightW > 0)
                         Ui.Text(g, it.Right, Ui.BodySemi, new Rectangle(Width - pad - rightW, y, rightW, RowH), it.RightColor ?? Ui.Ink2, Ui.Right);

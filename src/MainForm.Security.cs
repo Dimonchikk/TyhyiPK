@@ -128,7 +128,7 @@ namespace TyhyiPK
             // ── Мережа ──
             p = secPages[2] = Section(452);
             heroNet = Hero(p, "Перевіряю з'єднання…", "Дивлюся, які програми в інтернеті.", "net");
-            Note(p, "Програми, які зараз з'єднані з інтернетом. Червоним позначено з'єднання з портами майнінг-пулів, помаранчевим — програми без цифрового підпису. Наведи на програму, щоб побачити її файл або закрити.",
+            Note(p, "Червоним позначено зв'язок із майнінг-пулами, помаранчевим — програми без цифрового підпису. Наведи мишу на програму, щоб відкрити її файл або закрити.",
                 Ui.R(28, 80, 544, 40));
             lstNet = SecList(p, Ui.R(24, 126, 552, 322), "Немає з'єднань з інтернетом");
             lstNet.Icons = true;
@@ -426,10 +426,12 @@ namespace TyhyiPK
         }
 
         // ── Мережа ──
+        DateTime netAt = DateTime.MinValue;
         void RefreshNet()
         {
-            if (secBusyNet) return;
+            if (secBusyNet || (DateTime.UtcNow - netAt).TotalSeconds < 1.5) return;
             secBusyNet = true;
+            netAt = DateTime.UtcNow;
             RunBg(() =>
             {
                 var apps = new Dictionary<string, NetApp>(StringComparer.OrdinalIgnoreCase);
@@ -775,7 +777,7 @@ namespace TyhyiPK
                 try { p.Kill(); }
                 catch (Exception ex) { MessageBox.Show("Не вдалося закрити: " + ex.Message, "Тихий ПК"); return; }
             }
-            if (list == lstNet) RefreshNet();
+            if (list == lstNet) { netAt = DateTime.MinValue; RefreshNet(); }
             else lstMiners.SetItems(lstMiners.Items.Where(i => i != it).ToList());
         }
     }
